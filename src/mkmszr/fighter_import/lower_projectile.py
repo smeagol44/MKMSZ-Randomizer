@@ -718,6 +718,16 @@ def lower(
         speed = speeds[0]
     tether = None
     if "tether" in step:
+        # Earlier tether builds spawned behind the caster. The renderer and collision
+        # both suppress the shot until its forward span reaches one source pixel.
+        # Start at the first sample that would already be visible and hittable.
+        if dx < UNITS_PER_PX:
+            advance_q8 = physics.HOST_INTEGRATION_FACTOR * (speed >> 8)
+            if advance_q8 <= 0:
+                raise ValueError("A tether must advance toward its visible span")
+            invisible_q8 = (UNITS_PER_PX - dx) << 8
+            updates = (invisible_q8 + advance_q8 - 1) // advance_q8
+            dx += (updates * advance_q8 + 0x80) >> 8
         spec = step["tether"]
         pull_speed = _int(spec["pull_speed"])
         tether = Tether(_int(spec["reach_px"]),
@@ -1625,34 +1635,6 @@ TETHER_PULL_LIMIT = 40  # host ticks
 TETHER_STALL_LIMIT = 3  # consecutive passes with no approach
 TETHER_PREV_GAP = 0x30
 TETHER_STALL = 0x34
-
-
-def emit_tether_windup(a: Assembler, tag: str) -> None:
-    """Play the selected cast phase at native pace, omitting one tick on its last frame."""
-    a.move("s3", "a0")
-    a.slti("t0", "s3", 2)
-    a.bnez("t0", tag)
-    a.andi("t0", "s3", 1)  # 0x80031070 rounds odd rates above 1 down
-    a.subu("s3", "s3", "t0")
-    a.label(tag)
-    host.load_controller(a)
-    host.advance_animation(a)
-    a.andi("t0", "v0", 3)
-    a.li("t1", 2)
-    a.beq("t0", "t1", tag + "_ready")
-    a.andi("t0", "v0", 0xC000)
-    a.li("t1", 0x4000)
-    a.bne("t0", "t1", tag)
-    a.lw("t0", host.CTRL_SCRIPT_CURSOR, "s0")
-    a.lw("t0", 0, "t0")
-    a.move("a0", "s3")
-    a.bnez("t0", tag + "_sleep")
-    a.addiu("a0", "a0", -1)  # the next word is the phase end
-    a.beqz("a0", tag + "_ready")
-    a.label(tag + "_sleep")
-    a.jal(F_SLEEP)
-    a.beq("zero", "zero", tag)
-    a.label(tag + "_ready")
 
 
 CONTROLLER_LIST = 0x80111EAC  # active process-list sentinel read by 0x80028510

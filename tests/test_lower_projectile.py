@@ -293,3 +293,26 @@ def test_tether_render_offset_changes_only_the_flight_anchor() -> None:
     assert lowered[anchor_y:anchor_y + 2] == (-10).to_bytes(2, "big", signed=True)
     lowered[anchor_y:anchor_y + 2] = original[anchor_y:anchor_y + 2]
     assert lowered == original
+
+
+@needs_mkt
+@pytest.mark.parametrize(("fighter", "record", "first_world_x"), [
+    (14, 0x800ABFB8, 14),
+    (18, 0x800AC640, 24),
+    (22, 0x800AC640, 24),
+])
+def test_tether_launch_starts_at_its_first_visible_sample(
+    fighter: int, record: int, first_world_x: int
+) -> None:
+    from mkmszr.fighter_import import generate
+
+    mkt = Path(MKT).read_bytes()
+    program, result, _ = generate.Generator(mkt, fighter).program("spear", record)
+    assert not result.unknown
+    step = next(s for s in program["steps"] if s["op"] == "projectile")
+    art = lp.ArtLayout(0x1000, 3, None, 0, 250, 16)
+    lowered = lp.lower(step, art, {}, 0x23, b"")
+
+    assert lowered.dx == first_world_x
+    assert lowered.dy == step["offset"][1] * lp.UNITS_PER_PX
+    assert lowered.record == lp.strike_record(step["strike"], 0x23)

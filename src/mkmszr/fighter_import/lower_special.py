@@ -793,10 +793,7 @@ def emit_action(a: Assembler, label: str, steps: list[dict[str, Any]], *, cost: 
                         a.label(quick)
                     else:
                         a.li("a0", _scale(int(step["rate"]), donor_ticks))
-                    if tether_pending is None:
-                        a.jal(F_TO_PHASE_END)
-                    else:
-                        lp.emit_tether_windup(a, fresh("windup"))
+                    a.jal(F_TO_PHASE_END)
                     host.load_controller(a)
                 else:  # show the first frame (index 0); next_frame steps advance it
                     held, stepping[0] = stepping[0], None

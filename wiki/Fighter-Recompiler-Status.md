@@ -2,9 +2,17 @@
 
 > **Scope:** living progress page for the fixed [Fighter recompiler plan](Fighter-Recompiler-Plan). It records the current milestone, the task list and acceptance checklist agreed when each milestone starts, debt, owner decisions and baseline identities. Update it in the same PR as the work it records. The plan itself is not edited here.
 
+## Cyber Smoke proof v05
+
+**Implementation-confirmed, manual validation Pending.** The owner accepted v04's other behavior and asked for the rope to appear on the update after the chest opens. The proof uses `--version 5`, **Back, Back + Low Punch** on the ground. SHA-256 `bc898229cd7cb5045632a95ccef055240d5c2f3e4e91e5142764a4f22492c777`, CRC1/CRC2 `6CBE7B89 / 4CF27E47`.
+
+The cast shows MKT's final windup pose (`0x29B4`) for one host update before it starts the child. V04 put the tip 73 source pixels behind Smoke at spawn. The forward-span check suppressed drawing and strikes there for five updates. SMRE now resolves the first visible forward sample from the donor offset and the host velocity (14 world units forward, rounded). The first clip span is 7 source pixels. The existing flight speed, vertical placement, hitbox, pull, daze, and event-driven recovery carry over from v04.
+
+Exact v04 builder: commit `fccf0e63435e258437a1f3612a1f0604032010df`.
+
 ## Cyber Smoke proof v04
 
-**Implementation-confirmed, manual validation Pending.** The owner's v03 test called for recovery when the rope finishes or the victim reaches the start of daze, a slightly lower rope, and earlier launch. The harness uses `--version 4`. Use **Back, Back + Low Punch** on the ground. SHA-256 `270a6168dde181281fa7e7bc21b9268006508fca42ad10c61f83bdda7e41d55e`, CRC1/CRC2 `6CBE7C89 / 704FA3A9`.
+**Runtime-confirmed, bounded, launch timing correction requested.** The owner accepted the other behavior and asked for the launch change in v05. The owner's v03 test called for recovery when the rope finishes or the victim reaches the start of daze, a slightly lower rope, and earlier launch. The harness uses `--version 4`. Use **Back, Back + Low Punch** on the ground. SHA-256 `270a6168dde181281fa7e7bc21b9268006508fca42ad10c61f83bdda7e41d55e`, CRC1/CRC2 `6CBE7C89 / 704FA3A9`.
 
 - **Recovery:** The cast now yields while its tether is active. Projectile cleanup on a miss or block, or the victim entering daze on a hit, releases the caster on its next scheduler pass. It skips the timed closing animation. Failed allocation or removal of the child also releases the caster. The victim's 32-update daze runs in its own callback.
 - **Launch:** The cast still takes its frames, rate and launch sound from MKT. It omits one host update from the last windup frame's delay, so the projectile starts one gameplay update earlier.
