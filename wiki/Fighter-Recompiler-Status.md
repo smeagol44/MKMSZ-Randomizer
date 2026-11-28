@@ -2,13 +2,19 @@
 
 > **Scope:** living progress page for the fixed [Fighter recompiler plan](Fighter-Recompiler-Plan). It records the current milestone, the task list and acceptance checklist agreed when each milestone starts, debt, owner decisions and baseline identities. Update it in the same PR as the work it records. The plan itself is not edited here.
 
+## Cyber Smoke proof v06
+
+**Implementation-confirmed, manual validation Pending.** The owner reported that the rope could extend behind Smoke when pausing in mid-flight on some stages. Sektor v11's spawn snapshot is already enabled for the spear. The tether has an additional draw value, the crop length at actor `+0x104`. The last active scheduler pass can advance that value before Pause, while the renderer keeps the previous `+0x38` positions. The stale-position/fresh-length mismatch is static-confirmed. Its contribution to the full overhang in the screenshot and the dependence on stage remain Pending.
+
+SMRE's tether lowerer now makes the paused draw use the forward span between the frozen tip and owner positions. The guarded proof hook at `0x800188C8` affects only the tracked player tether in native Pause state 3. Active flight and reel still use live coordinates. V06 uses **Back, Back + Low Punch** on the ground and retains v05's launch and recovery. SHA-256 `35a738640e5c8d1d75b4f8c743dcc22a2545d841fe6264ec863394cec005f7a7`, CRC1/CRC2 `0CA1F525 / 47EFBB19`.
+
 ## Cyber Smoke proof v05
 
 **Implementation-confirmed, manual validation Pending.** The owner accepted v04's other behavior and asked for the rope to appear on the update after the chest opens. The proof uses `--version 5`, **Back, Back + Low Punch** on the ground. SHA-256 `bc898229cd7cb5045632a95ccef055240d5c2f3e4e91e5142764a4f22492c777`, CRC1/CRC2 `6CBE7B89 / 4CF27E47`.
 
 The cast shows MKT's final windup pose (`0x29B4`) for one host update before it starts the child. V04 put the tip 73 source pixels behind Smoke at spawn. The forward-span check suppressed drawing and strikes there for five updates. SMRE now resolves the first visible forward sample from the donor offset and the host velocity (14 world units forward, rounded). The first clip span is 7 source pixels. The existing flight speed, vertical placement, hitbox, pull, daze, and event-driven recovery carry over from v04.
 
-Exact v04 builder: commit `fccf0e63435e258437a1f3612a1f0604032010df`.
+Exact v05 builder: commit `7aec929828d39ab39ec52ea6c4dd7ca6c7fc1c4d`. Exact v04 builder: commit `fccf0e63435e258437a1f3612a1f0604032010df`.
 
 ## Cyber Smoke proof v04
 

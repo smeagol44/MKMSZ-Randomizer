@@ -930,12 +930,14 @@ def emit_process(a: Assembler, p: Lowered, child: str = "projectile", player: st
     a.jal(F_PROJ_BUILD)
     host.load_controller(a)
     a.li("t0", PROJECTILE_CLASS)
-    a.sh("t0", 0x72, "s1")
+    a.sh("t0", ACTOR_PROJECTILE_CLASS, "s1")
     if p.tether is not None:
         a.lw("t0", 0x64, "s1")
         a.ori("t0", "t0", TETHER_RENDER)
         a.sw("t0", 0x64, "s1")
         a.sh("zero", TETHER_LENGTH, "s1")
+        a.la("t0", data + "draw_actor")
+        a.sw("s1", 0, "t0")
     if p.behind_owner:
         a.lw("t0", OWNER_SUBLAYER_SP, "sp")
         a.addiu("t0", "t0", 1)
@@ -1170,6 +1172,8 @@ def emit_process(a: Assembler, p: Lowered, child: str = "projectile", player: st
         a.bnez("s2", prefix + "impact_loop")
     a.label(prefix + "done")
     if p.tether is not None:
+        a.la("t0", data + "draw_actor")
+        a.sw("zero", 0, "t0")
         a.la("t0", data + "owner")
         a.sw("zero", 0, "t0")
         a.la("t0", data + "victim")
@@ -1625,6 +1629,12 @@ def emit_data(a: Assembler, p: Lowered, base: int, clean: bytes | None = None, d
 # reaction 0x3D follows the boss's projectile and assumes the victim is the player.
 TETHER_RENDER = 0x40
 TETHER_LENGTH = 0x104
+ACTOR_PROJECTILE_CLASS = 0x72
+TETHER_DRAW_SITE = 0x800188C8
+TETHER_DRAW_WORDS = (0x8E220064, 0x30420040)  # lw v0, 0x64(s1); andi v0, v0, 0x40
+TETHER_DRAW_LABEL = "tether_draw_clip"
+GAME_STATE = 0x802ECE2C
+PAUSE_STATE = 3
 TETHER_VICTIM_ROOT = 0x20
 TETHER_SELECT_LAST_FRAME = 0x8003044C  # the native spear uses the last recoil frame
 TETHER_VICTIM_ACTION = 0x11A  # native rope exchange marker
@@ -1682,11 +1692,10 @@ def _tether_owner(a: Assembler, data: str, done: str) -> None:
     a.bne("t3", "t1", done)
 
 
-def emit_tether_length(a: Assembler, tag: str, data: str, tether: Tether, done: str) -> None:
-    """Clip the long rope sprite to the forward distance from the owner to its tip."""
-    _tether_owner(a, data, done)
-    a.lw("t0", host.ACTOR_X, "s1")
-    a.lw("t2", host.ACTOR_X, "t3")
+def _emit_tether_span(a: Assembler, tag: str, x: int) -> None:
+    """Read the forward span from tip s1 and owner t3 into t0, in source pixels."""
+    a.lw("t0", x, "s1")
+    a.lw("t2", x, "t3")
     a.subu("t0", "t0", "t2")
     a.lhu("t1", ACTOR_FLAGS, "s1")
     a.andi("t1", "t1", FACING_BIT)
@@ -1697,9 +1706,59 @@ def emit_tether_length(a: Assembler, tag: str, data: str, tether: Tether, done: 
     a.move("t0", "zero")
     a.label(tag + "_ahead")
     a.sra("t0", "t0", 9)  # native renderer distance: (whole world units / 2)
+
+
+def emit_tether_length(a: Assembler, tag: str, data: str, tether: Tether, done: str) -> None:
+    """Clip the rope and apply the flight/reel limit using live coordinates."""
+    _tether_owner(a, data, done)
+    _emit_tether_span(a, tag, host.ACTOR_X)
     a.slti("t1", "t0", tether.reach_px)
     a.beqz("t1", done)
     a.sh("t0", TETHER_LENGTH, "s1")
+
+
+def emit_tether_draw_clip(a: Assembler, tethers: tuple[str, ...]) -> None:
+    """At the native draw site, keep the paused crop tied to its frozen endpoints."""
+    label = TETHER_DRAW_LABEL
+    done = label + "_done"
+    owner = label + "_owner"
+    a.label(label)
+    a.andi("v0", "v0", TETHER_RENDER)  # the stock lw executes in the call's delay slot
+    a.beqz("v0", done)
+    a.li("t0", GAME_STATE)
+    a.lh("t0", 0, "t0")
+    a.li("t1", PAUSE_STATE)
+    a.bne("t0", "t1", done)
+    a.lhu("t0", ACTOR_PROJECTILE_CLASS, "s1")
+    a.li("t1", PROJECTILE_CLASS)
+    a.bne("t0", "t1", done)
+    for data in tethers:
+        next_tether = data + "skip_draw"
+        a.la("t0", data + "draw_actor")
+        a.lw("t0", 0, "t0")
+        a.bne("s1", "t0", next_tether)
+        a.la("t2", data + "owner")
+        a.lw("t2", 0, "t2")
+        a.beq("zero", "zero", owner)
+        a.label(next_tether)
+    a.beq("zero", "zero", done)
+    a.label(owner)
+    a.lui("t3", host.hi(host.PLAYER_CTRL))
+    a.lw("t3", host.lo(host.PLAYER_CTRL), "t3")
+    a.beqz("t3", done)
+    a.lw("t3", host.CTRL_ACTOR, "t3")
+    a.beqz("t3", done)
+    a.bne("t3", "t2", done)
+    _emit_tether_span(a, label, effects.RENDER_POSITION[0][1])
+    a.lhu("t1", 0x6E, "s1")  # the renderer's source width
+    a.sltu("t2", "t1", "t0")
+    a.beqz("t2", label + "_store")
+    a.move("t0", "t1")
+    a.label(label + "_store")
+    a.sh("t0", TETHER_LENGTH, "s1")
+    a.label(done)
+    a.jr("ra")
+    a.nop()
 
 
 def emit_tether_contact(a: Assembler, prefix: str, data: str, tether: Tether) -> None:
@@ -1885,6 +1944,8 @@ def emit_tether_reaction(a: Assembler, data: str, tether: Tether) -> None:
     a.label(data + "owner")
     a.raw(0)
     a.label(data + "pending")
+    a.raw(0)
+    a.label(data + "draw_actor")
     a.raw(0)
 
 

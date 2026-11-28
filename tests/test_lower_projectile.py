@@ -217,6 +217,58 @@ def test_host_kind_reaction_uses_the_stock_entry() -> None:
     assert lp.host_reaction("knockback_arc") is None
 
 
+@pytest.mark.parametrize(
+    "state, facing, flags, tracked, current_owner, drawn_world_x, expected",
+    [
+        (3, 0, 0x40, True, True, 100, 50),
+        (3, 0x10, 0x40, True, True, -100, 50),
+        (3, 0, 0x40, True, True, -100, 0),
+        (3, 0, 0x40, True, True, 700, 250),
+        (1, 0, 0x40, True, True, 100, 90),
+        (3, 0, 0x40, False, True, 100, 90),
+        (3, 0, 0x40, True, False, 100, 90),
+        (3, 0, 0x0, True, True, 100, 90),
+    ],
+)
+def test_tether_draw_clip_uses_frozen_endpoints_only_for_the_paused_tether(
+    state: int, facing: int, flags: int, tracked: bool, current_owner: bool,
+    drawn_world_x: int, expected: int,
+) -> None:
+    from mips_eval import Machine
+
+    from mkmszr.fighter_import import host
+    from mkmszr.fighter_import.mips import REG
+
+    base = 0xA0100000
+    a = Assembler(base)
+    lp.emit_tether_draw_clip(a, ("g0_",))
+    for label in ("g0_draw_actor", "g0_owner"):
+        a.label(label)
+        a.raw(0)
+    m = Machine(a.link(), base)
+    tip, owner, ctrl = 0x80200000, 0x80201000, 0x80202000
+    m.store(lp.GAME_STATE, state << 16)
+    m.store(host.PLAYER_CTRL, ctrl)
+    m.store(ctrl + host.CTRL_ACTOR, owner if current_owner else owner + 0x200)
+    m.store(a.labels["g0_owner"], owner)
+    m.store(a.labels["g0_draw_actor"], tip if tracked else 0)
+    m.store(tip + lp.ACTOR_FLAGS, facing << 16)
+    m.store(tip + 0x6C, 250)  # sprite width at +0x6E
+    m.store(tip + 0x70, lp.PROJECTILE_CLASS)  # actor class at +0x72
+    m.store(tip + lp.TETHER_LENGTH, (90 << 16) | 0x1122)
+    m.store(owner + 0x38, 2000 << 8)
+    m.store(tip + 0x38, (2000 + drawn_world_x) << 8)
+    m.store(owner + host.ACTOR_X, 2000 << 8)
+    m.store(tip + host.ACTOR_X, 2180 << 8)
+    m.regs[REG["s1"]], m.regs[REG["v0"]] = tip, flags | 1
+    m.regs[REG["ra"]] = lp.TETHER_DRAW_SITE + 8
+
+    stop = m.run(a.labels[lp.TETHER_DRAW_LABEL] & ~lp.KSEG1_TO_KSEG0)
+    assert (stop.kind, stop.target) == ("return", lp.TETHER_DRAW_SITE + 8)
+    assert m.regs[REG["v0"]] == flags
+    assert m.load(tip + lp.TETHER_LENGTH) == (expected << 16) | 0x1122
+
+
 def test_homing_hunt_and_direction_match_the_legacy_model() -> None:
     """The generic homing flight's steering and direction code (SMRE's constants, Sektor proof
     v14) against the runtime-confirmed legacy model (actions.robo_tracker: rocket_hunt and

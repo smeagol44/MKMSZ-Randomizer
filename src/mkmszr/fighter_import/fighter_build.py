@@ -758,6 +758,9 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
         a.raw(0)
     for g in groups.values():
         lp.emit_data(a, g.lowered, link_va, clean, data=f"g{_gid(g)}_")  # type: ignore[arg-type]
+    tethers = tuple(f"g{_gid(g)}_" for g in groups.values() if g.lowered and g.lowered.tether is not None)
+    if tethers:
+        lp.emit_tether_draw_clip(a, tethers)
     for _, records in report.get("strike_records", []):
         lower_special.emit_strike_data(a, records, link_va)
     if any(programs[m].command.get("release") for m in order):
@@ -805,6 +808,11 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
     for stage, label in throw_hooks.items():  # the stock jal enters the payload's KSEG0 alias
         site, stock, _, _ = throw_sounds.SITES[stage]
         _guarded(rom, site - VA_TO_ROM, stock, 0x0C000000 | ((a.labels[label] >> 2) & 0x03FFFFFF))
+    if tethers:
+        site = lp.TETHER_DRAW_SITE - VA_TO_ROM
+        load, mask = lp.TETHER_DRAW_WORDS
+        _guarded(rom, site, load, 0x0C000000 | ((a.labels[lp.TETHER_DRAW_LABEL] >> 2) & 0x03FFFFFF))
+        _guarded(rom, site + 4, mask, load)
     for g in groups.values():
         reaction_label = f"g{_gid(g)}_reaction"
         if reaction_label not in a.labels:  # a stock (host-kind) reaction
