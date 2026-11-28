@@ -1432,7 +1432,7 @@ def _tether(w: _Walk, c: dc.Call, args: list) -> list[dict]:
         return []
     dx, dy = (v - 0x100000000 if v >= 0x80000000 else v for v in variant.args[:2])
     w.note("MKT switches to a separate hit reel animation and checks two cooldown stamps; "
-           "the host proof uses the regular cast recovery and one-live-projectile gate")
+           "the host ends the cast on shot cleanup or at daze entry and uses one-live-projectile gating")
     w.note("MKT has distinct collision and rope objects; the host drives a single clipped rope "
            f"at the rope tip (pull stop {src(stop.pc)}, daze {src(timer.pc)})")
     return [

@@ -736,13 +736,17 @@ def lower(
 
 
 # ---- code ---------------------------------------------------------------------------------------
-def emit_spawn(a: Assembler, child: str = "projectile", after: str = "after_spawn") -> None:
+def emit_spawn(a: Assembler, child: str = "projectile", after: str = "after_spawn",
+               pending: str | None = None) -> None:
     """In the owner's action (``s0`` = its controller): start the class-0x700 child and copy the
     opponent links into it, as 0x8004CBC4 does."""
 
     a.li("a0", PROJECTILE_CLASS)
     a.la("a1", child)
     a.jal(F_CLONE)
+    if pending is not None:
+        a.la("t0", pending)
+        a.sw("v0", 0, "t0")  # publish the child before the caster's first yield
     a.beqz("v0", after)
     a.lw("t0", 0x63C, "s0")
     a.sw("t0", 0x63C, "v0")
@@ -1169,6 +1173,9 @@ def emit_process(a: Assembler, p: Lowered, child: str = "projectile", player: st
     a.jal(F_ACTOR_REMOVE)
     a.lw("a0", 0x20, "sp")
     a.jal(F_TEX_RELEASE)
+    if p.tether is not None:
+        a.la("t0", data + "pending")
+        a.sw("zero", 0, "t0")
     if alive is not None:
         a.la("t0", alive)
         a.sw("zero", 0, "t0")
@@ -1620,6 +1627,62 @@ TETHER_PREV_GAP = 0x30
 TETHER_STALL = 0x34
 
 
+def emit_tether_windup(a: Assembler, tag: str) -> None:
+    """Play the selected cast phase at native pace, omitting one tick on its last frame."""
+    a.move("s3", "a0")
+    a.slti("t0", "s3", 2)
+    a.bnez("t0", tag)
+    a.andi("t0", "s3", 1)  # 0x80031070 rounds odd rates above 1 down
+    a.subu("s3", "s3", "t0")
+    a.label(tag)
+    host.load_controller(a)
+    host.advance_animation(a)
+    a.andi("t0", "v0", 3)
+    a.li("t1", 2)
+    a.beq("t0", "t1", tag + "_ready")
+    a.andi("t0", "v0", 0xC000)
+    a.li("t1", 0x4000)
+    a.bne("t0", "t1", tag)
+    a.lw("t0", host.CTRL_SCRIPT_CURSOR, "s0")
+    a.lw("t0", 0, "t0")
+    a.move("a0", "s3")
+    a.bnez("t0", tag + "_sleep")
+    a.addiu("a0", "a0", -1)  # the next word is the phase end
+    a.beqz("a0", tag + "_ready")
+    a.label(tag + "_sleep")
+    a.jal(F_SLEEP)
+    a.beq("zero", "zero", tag)
+    a.label(tag + "_ready")
+
+
+CONTROLLER_LIST = 0x80111EAC  # active process-list sentinel read by 0x80028510
+CONTROLLER_CAPACITY = 64  # stock pool: 64 entries of 0x720 bytes
+
+
+def emit_tether_wait(a: Assembler, pending: str, tag: str) -> None:
+    """Wait for shot cleanup or daze entry. A removed or failed child also releases the caster."""
+    a.label(tag)
+    a.la("t0", pending)
+    a.lw("t0", 0, "t0")
+    a.beqz("t0", tag + "_ready")
+    a.li("t1", CONTROLLER_LIST)
+    a.li("t2", CONTROLLER_CAPACITY)
+    a.label(tag + "_scan")
+    a.lw("t1", 0, "t1")
+    a.beqz("t1", tag + "_ready")
+    a.beq("t1", "t0", tag + "_child")
+    a.addiu("t2", "t2", -1)
+    a.bnez("t2", tag + "_scan")
+    a.beq("zero", "zero", tag + "_ready")
+    a.label(tag + "_child")
+    a.lhu("t1", 0x6D8, "t1")
+    a.li("t2", PROJECTILE_CLASS)
+    a.bne("t1", "t2", tag + "_ready")
+    host.sleep_tick(a)
+    a.beq("zero", "zero", tag)
+    a.label(tag + "_ready")
+
+
 def _tether_owner(a: Assembler, data: str, done: str) -> None:
     """Load the active launch actor into t3, independently of its current action."""
     a.lui("t3", host.hi(host.PLAYER_CTRL))
@@ -1811,6 +1874,8 @@ def emit_tether_reaction(a: Assembler, data: str, tether: Tether) -> None:
     a.sw("zero", 0, "t0")
     host.stop(a)
     _tether_pose(a, label + "_daze_pose", last=True)
+    a.la("t0", data + "pending")
+    a.sw("zero", 0, "t0")  # the caster is free as the victim starts its own hold
     # The victim's own routine keeps its hit state after the rope or owner leaves.
     host.sleep_ticks(a, tether.daze_ticks, label + "_dazing")
     a.label(label + "_out")
@@ -1836,6 +1901,8 @@ def emit_tether_reaction(a: Assembler, data: str, tether: Tether) -> None:
     a.label(data + "victim")
     a.raw(0)
     a.label(data + "owner")
+    a.raw(0)
+    a.label(data + "pending")
     a.raw(0)
 
 

@@ -2,9 +2,19 @@
 
 > **Scope:** living progress page for the fixed [Fighter recompiler plan](Fighter-Recompiler-Plan). It records the current milestone, the task list and acceptance checklist agreed when each milestone starts, debt, owner decisions and baseline identities. Update it in the same PR as the work it records. The plan itself is not edited here.
 
+## Cyber Smoke proof v04
+
+**Implementation-confirmed, manual validation Pending.** The owner's v03 test called for recovery when the rope finishes or the victim reaches the start of daze, a slightly lower rope, and earlier launch. The harness uses `--version 4`. Use **Back, Back + Low Punch** on the ground. SHA-256 `270a6168dde181281fa7e7bc21b9268006508fca42ad10c61f83bdda7e41d55e`, CRC1/CRC2 `6CBE7C89 / 704FA3A9`.
+
+- **Recovery:** The cast now yields while its tether is active. Projectile cleanup on a miss or block, or the victim entering daze on a hit, releases the caster on its next scheduler pass. It skips the timed closing animation. Failed allocation or removal of the child also releases the caster. The victim's 32-update daze runs in its own callback.
+- **Launch:** The cast still takes its frames, rate and launch sound from MKT. It omits one host update from the last windup frame's delay, so the projectile starts one gameplay update earlier.
+- **Height:** The rope sprite moves down another 3 source pixels (13 total from v02). The collision offset and strike data match v03.
+
+Commit `2b2c8754531fecdd3eca961a7da9c411bb60d7e0` retains the v03 builder. V01 still reproduces byte for byte.
+
 ## Cyber Smoke proof v03
 
-**Implementation-confirmed, manual validation Pending.** Maintainer's v02 test showed the rope too high, a long cast lock and enemies resuming without a visible daze. The v03 harness uses `--version 3`. Use **Back, Back + Low Punch** on the ground. SHA-256 `dab873d785d92d43a7e65c1fd57111257a4c2d9995a7c4b4208a9ab31b7c0435`, CRC1/CRC2 `6CBE7A49 / A029610B`.
+**Runtime-confirmed, bounded, correction requested.** The owner's v03 test found that Smoke recovered too early, the rope remained slightly high and the launch still felt late. Maintainer's v02 test showed the rope too high, a long cast lock and enemies resuming without a visible daze. The v03 harness uses `--version 3`. Use **Back, Back + Low Punch** on the ground. SHA-256 `dab873d785d92d43a7e65c1fd57111257a4c2d9995a7c4b4208a9ab31b7c0435`, CRC1/CRC2 `6CBE7A49 / A029610B`.
 
 - **Rope:** The screenshot calibration moves the flight sprite down 10 source pixels through its draw anchor. The donor collision offset and strike record are unchanged.
 - **Caster recovery:** The post-launch hold is 8 donor ticks instead of 48, or 4 instead of 24 host updates before the closing animation. The projectile now verifies that its launch actor is still the live player and can finish the pull after Smoke regains control.

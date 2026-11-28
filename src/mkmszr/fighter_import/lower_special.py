@@ -608,7 +608,8 @@ def emit_action(a: Assembler, label: str, steps: list[dict[str, Any]], *, cost: 
                 cooldown: str | None = None, afterimage: str | None = None,
                 motions: dict[int, Motion] | None = None,
                 primary_scripts: dict[int, int] | None = None,
-                air_start: bool = False) -> list[tuple[str, bytes]]:  # fmt: skip
+                air_start: bool = False,
+                tether_pending: str | None = None) -> list[tuple[str, bytes]]:  # fmt: skip
     """The action root for a move program (never returns). ``animations``: donor animation
     (table, slot) -> host secondary slot holding it, or ``("at", offset)`` for a body script
     without a table entry (selected by setting the cursor); ``child``: the projectile process
@@ -636,6 +637,7 @@ def emit_action(a: Assembler, label: str, steps: list[dict[str, Any]], *, cost: 
     in a body slot: Sektor's landing); ``air_start``: the move may start in the air (MKT's
     command has no ground check), so a sink first falls on its own curve to the floor and goes
     on from the curve tick it reached (Sektor's legacy teleport, runtime-confirmed v08).
+    ``tether_pending``: the projectile and victim's completion word, for a tether cast.
 
     Returns the strike records ``(label, 16 bytes)`` to place with :func:`emit_strike_data`.
 
@@ -791,7 +793,10 @@ def emit_action(a: Assembler, label: str, steps: list[dict[str, Any]], *, cost: 
                         a.label(quick)
                     else:
                         a.li("a0", _scale(int(step["rate"]), donor_ticks))
-                    a.jal(F_TO_PHASE_END)
+                    if tether_pending is None:
+                        a.jal(F_TO_PHASE_END)
+                    else:
+                        lp.emit_tether_windup(a, fresh("windup"))
                     host.load_controller(a)
                 else:  # show the first frame (index 0); next_frame steps advance it
                     held, stepping[0] = stepping[0], None
@@ -1015,7 +1020,10 @@ def emit_action(a: Assembler, label: str, steps: list[dict[str, Any]], *, cost: 
                 if helper is not None:  # the helper goes first: one type-4 object at a time
                     lp.emit_helper_handover(a, helper, fresh("handover"))
                     host.load_controller(a)
-                lp.emit_spawn(a, child, after=fresh("spawned"))
+                lp.emit_spawn(a, child, after=fresh("spawned"), pending=tether_pending)
+                if tether_pending is not None:
+                    lp.emit_tether_wait(a, tether_pending, fresh("tether"))
+                    host.load_controller(a)
             elif op == "sleep":
                 sleep(int(step["ticks"]), step.get("_host_ticks"))
             elif op == "finish":

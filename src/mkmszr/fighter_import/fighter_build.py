@@ -643,6 +643,15 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
                 if key in script_words and _int(s["anim"]["offset"]) >= script_words[key]:
                     raise BuildError(f"{move}: pose offset {s['anim']['offset']} is past the "
                                      f"{script_words[key]} words of script {key}")  # fmt: skip
+        tether_pending = None
+        if g is not None and "tether" in projectile_of[move]:
+            # Replace the donor's post-launch wait and closing animation with the
+            # projectile/victim handoff. The donor cast, sound and launch still drive the action.
+            shot = next(i for i, step in enumerate(steps) if step["op"] == "projectile")
+            if [s["op"] for s in steps[shot + 1:]] != ["sleep", "finish", "end"]:
+                raise BuildError(f"{move}: unexpected recovery after tether launch")
+            steps = [*steps[:shot + 1], steps[-1]]
+            tether_pending = f"g{_gid(g)}_pending"
         records = lower_special.emit_action(
             a, f"{move}_root", steps, cost=costs[move], animations=animations,
             child=f"{move}_ball" if g else None, helper=g.helper if g else None,
@@ -658,6 +667,7 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
             afterimage=afterimage_of[move][0] if move in afterimage_of else None,
             motions=motions or None,
             air_start=bool(tune.get("air_start")),  # MKT's command has no ground check (Sektor's teleport)
+            tether_pending=tether_pending,
             primary_scripts={k: int.from_bytes(file87[4 * k : 4 * k + 4], "big") for k in d.body.slots},
         )  # fmt: skip
         if g is not None:
