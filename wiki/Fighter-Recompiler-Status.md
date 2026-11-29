@@ -2,9 +2,15 @@
 
 > **Scope:** living progress page for the fixed [Fighter recompiler plan](Fighter-Recompiler-Plan). It records the current milestone, the task list and acceptance checklist agreed when each milestone starts, debt, owner decisions and baseline identities. Update it in the same PR as the work it records. The plan itself is not edited here.
 
+## Cyber Smoke proof v14
+
+**Implementation-confirmed, manual validation Pending.** The v13 tester accepted the grounded-grab victim animation and the caster animation after the opening. V14 resolves Smoke's fighter-ID branch in the MKT opening script. Two correct poses replace four fallback frames, removing four gameplay updates from the opening. A successful release drives the victim outward and down into the floor check using MKT's final paired displacement, then plays the native knockdown impact cue at contact before damage and bounce. See [air throws](Fighter-Recompiler-Components#air-throws).
+
+Build with `--version 14`. SHA-256 `a51cf612279896d667194a35b965b2b4e374447feace403ac80dd4b9289db3ce`, CRC1/CRC2 `72EED46F / 74E73926`. Both v13 and v14 rebuild byte for byte. Check the first pose, the visible downward throw and the impact cue.
+
 ## Cyber Smoke proof v13
 
-**Implementation-confirmed, manual validation Pending.** The owner accepted the v12 smoke height and requested the air grab. Tap **Block** when Smoke and a nearby enemy are airborne. SMRE reads Smoke's poses, timing, reach, damage and bounce from MKT. The victim uses its stock grounded-grab animation (MKMSZ primary slot `0x26`), including MONK3's native morph to the MONK2 base file. The first proof admits ordinary process classes 2–3 with one of the verified fighter files. Start in Temple with MONK2 or MONK3. Check a successful grab through landing, a grounded Block, and a midair miss. See [air throws](Fighter-Recompiler-Components#air-throws).
+**Air grab Runtime-confirmed bounded (owner), corrections requested.** The tester saw the air grab play, accepted the victim animation and the caster's later poses, and reported the wrong opening pose, a long hold and a passive drop. Tap **Block** when Smoke and a nearby enemy are airborne. The victim uses its stock grounded-grab animation (MKMSZ primary slot `0x26`), including MONK3's native morph to the MONK2 base file. The first proof admits ordinary process classes 2–3 with one of the verified fighter files. See [air throws](Fighter-Recompiler-Components#air-throws).
 
 Build with `--version 13`. SHA-256 `91d5f184953c469e1c36b1df55ac726f020c85cda56135d2875ff8d59f1fa921`, CRC1/CRC2 `72EEEC7F / 7DBF0A2B`. Both v12 and v13 rebuild byte for byte. The proof reserves no production hooks or allocations.
 

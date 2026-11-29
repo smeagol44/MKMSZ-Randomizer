@@ -18,6 +18,7 @@ F_JUMP = 0x800321D0
 F_FLIP = 0x8003188C
 F_DAMAGE = 0x8002E1FC
 F_GRAB_XP = 0x8002E104
+F_GROUND_IMPACT = 0x800546E8
 F_MONK_MORPH = 0x800572C4
 MONK_BASE_FILE = 0x801AE46C
 HOLD_ACTION = 0x504  # native held action: suppresses floor checks and ordinary damage
@@ -41,7 +42,7 @@ class Phase:
 
 
 def request_scripts(
-    fighter: FighterDescription, move: air_throw.AirThrow
+    fighter: FighterDescription, move: air_throw.AirThrow, *, follow_branches: bool = True
 ) -> tuple[FighterDescription, tuple[int, ...]]:
     """Request the donor's solo and paired poses from the existing body importer."""
     scripts = dict(fighter.body.secondary_scripts)
@@ -53,7 +54,10 @@ def request_scripts(
             raise ValueError("No virtual body slot for the air grab")
         scripts[key] = (table, slot, 1)
         keys.append(key)
-    return replace(fighter, body=replace(fighter.body, secondary_scripts=scripts)), tuple(keys)
+    branches = fighter.body.branch_scripts
+    if follow_branches:
+        branches |= frozenset(keys)
+    return replace(fighter, body=replace(fighter.body, secondary_scripts=scripts, branch_scripts=branches)), tuple(keys)
 
 
 def _ticks(donor_ticks: int) -> int:
@@ -238,11 +242,18 @@ def _valid_pair(a: Assembler, otherwise: str) -> None:
     a.beqz("t0", otherwise)
 
 
-def _jump(a: Assembler, x: int, y: int, gravity: int, *, recoil: bool = False) -> None:
+def _paired_velocity(donor_velocity: int) -> int:
+    return donor_velocity * host.UNITS_PER_TEXEL * physics.DONOR_HZ // (
+        physics.HOST_HZ * physics.HOST_INTEGRATION_FACTOR
+    )
+
+
+def _jump(a: Assembler, x: int, y: int, gravity: int, *, recoil: bool = False, paired_impact: bool = False) -> None:
     a.sw("zero", 0x70C, "s0")  # disable native per-jump callback
     a.move("a0", "s1")
-    a.li("a1", physics.convert_velocity(x))
-    a.li("a2", physics.convert_velocity(y))
+    velocity = _paired_velocity if paired_impact else physics.convert_velocity
+    a.li("a1", velocity(x))
+    a.li("a2", velocity(y))
     a.li("a3", physics.convert_acceleration(gravity))
     a.li("t0", 5 if recoil else 0xFFF)
     a.sw("t0", 0x10, "sp")
@@ -261,7 +272,9 @@ def _wait(a: Assembler, label: str) -> None:
     a.label(label + "_done")
 
 
-def _emit_actions(a: Assembler, move: air_throw.AirThrow, phases: tuple[Phase, ...]) -> None:
+def _emit_actions(
+    a: Assembler, move: air_throw.AirThrow, phases: tuple[Phase, ...], *, legacy_release: bool = False
+) -> None:
     a.label("air_caster")
     a.addiu("sp", "sp", -0x28)
     host.load_controller(a)
@@ -404,8 +417,18 @@ def _emit_actions(a: Assembler, move: air_throw.AirThrow, phases: tuple[Phase, .
     a.sw("t0", 0x64, "s1")
     host.set_action_id(a, FALL_ACTION)
     bounce = move.victim_motion[0]
+    if not legacy_release and move.impact_motion is not None:
+        # The donor snaps to the floor. Carry its final paired displacement
+        # into the host's floor-checked jump so the slam travels to contact.
+        a.beqz("s2", "air_victim_abort_drop")
+        _jump(a, *move.impact_motion, bounce[2], paired_impact=True)
+        a.j_label("air_victim_landed")
+        a.label("air_victim_abort_drop")
     _jump(a, 0, 0, bounce[2])
     a.beqz("s2", "air_victim_exit")
+    if not legacy_release and move.impact_motion is not None:
+        a.label("air_victim_landed")
+        a.jal(F_GROUND_IMPACT)
     a.move("a0", "s0")
     a.li("a1", 12)  # stock successful grounded grab award
     a.jal(F_GRAB_XP)
@@ -431,7 +454,7 @@ def _emit_actions(a: Assembler, move: air_throw.AirThrow, phases: tuple[Phase, .
 
 def install(
     rom: bytearray, clean: bytes, built: fighter_build.Built, move: air_throw.AirThrow,
-    slots: tuple[int, ...], payload_end: int, *, floor_datum_px: int,
+    slots: tuple[int, ...], payload_end: int, *, floor_datum_px: int, legacy_release: bool = False,
 ) -> dict[str, int]:
     """Install on the prototype Block press slot after linking the shared donor-driven action."""
     scripts = built.report["body_scripts"]
@@ -444,7 +467,7 @@ def install(
     a = Assembler(entry, cached_calls=True)
     _emit_press(a)
     _emit_picker(a, move, roots, floor_datum_px)
-    _emit_actions(a, move, phases)
+    _emit_actions(a, move, phases, legacy_release=legacy_release)
     a.label("air_victim_roots")
     for root in roots:
         a.raw(root)

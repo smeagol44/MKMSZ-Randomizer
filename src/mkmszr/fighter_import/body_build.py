@@ -938,7 +938,8 @@ def donor_loop_target(donor: Donor, root: int, frames: list[int]) -> int:
 
 
 def donor_frames_by_phase(
-    donor: Donor, root: int, starts: set[int], max_phases: int | None = None
+    donor: Donor, root: int, starts: set[int], max_phases: int | None = None, *,
+    follow_fighter_branches: bool = False,
 ) -> list[list[int]]:
     """Body frames of the donor script at ``root`` grouped by phase, every token skipped (with its
     operands), up to a jump/stop or the next script start. The frame after a helper step (tokens
@@ -958,6 +959,9 @@ def donor_frames_by_phase(
             pos += 4
             if pos in starts:
                 break
+        elif follow_fighter_branches and v == 8:
+            fighter, destination = donor.m32(pos + 4), donor.m32(pos + 8)
+            pos = destination if fighter == donor.fighter_id else pos + 12
         elif MKT.is_token(v):
             if v in (1, 2):
                 break
@@ -970,6 +974,9 @@ def donor_frames_by_phase(
                 phases[-1].append(v)
             helper_next = False
             pos += 4
+    else:
+        if follow_fighter_branches:
+            raise LayoutError(f"script 0x{root:X} did not reach its phase end")
     return [p for p in phases if p]
 
 
@@ -1376,7 +1383,8 @@ def build_body(description: FighterDescription, clean: bytes, mkt: bytes, extras
     if body_d.secondary_scripts:
         _t1 = MktRom(donor.mkt).table1(donor.fighter_id)
         _starts = set(donor.table0) | set(_t1)
-    new_scripts = {s: donor_frames_by_phase(donor, (donor.table0 if t == 0 else _t1)[i], _starts, n)
+    new_scripts = {s: donor_frames_by_phase(donor, (donor.table0 if t == 0 else _t1)[i], _starts, n,
+                                           follow_fighter_branches=s in body_d.branch_scripts)
                    for s, (t, i, n) in body_d.secondary_scripts.items()}  # fmt: skip
     for s in body_d.reverse_scripts:  # backwards from the last but one (MKT ani_backward)
         flat = [r for p in new_scripts[s] for r in p]

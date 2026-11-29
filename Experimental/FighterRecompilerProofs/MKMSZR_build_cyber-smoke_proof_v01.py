@@ -88,7 +88,7 @@ def build(
     if hashlib.sha256(clean).hexdigest() != proof_harness.v01.CLEAN_SHA256:
         raise ValueError("Expected the clean MKMSZ USA Rev. 0 ROM")
     fighter = description.load("cyber-smoke")
-    if version in (6, 7, 8, 9, 10, 11, 12, 13):
+    if version in (6, 7, 8, 9, 10, 11, 12, 13, 14):
         # Select the donor command and route it to Ice Blast in the disposable proof.
         # SMRE reads the move from MKT, including the child callback and strike.
         fighter = replace(
@@ -115,7 +115,7 @@ def build(
     grab = air_throw.read(mkt, fighter.donor_fighter_id) if version >= 7 else None
     grab_slots: tuple[int, ...] = ()
     if version >= 13 and grab is not None:
-        fighter, grab_slots = lower_air_throw.request_scripts(fighter, grab)
+        fighter, grab_slots = lower_air_throw.request_scripts(fighter, grab, follow_branches=version >= 14)
     built = fighter_build.build(
         clean, mkt, "cyber-smoke", description=fighter, allow_extended_effects=version >= 7,
     )
@@ -135,7 +135,7 @@ def build(
     if grab_slots and grab is not None:
         built.report["air_grab"] = lower_air_throw.install(
             rom, clean, built, grab, grab_slots, built.report["ambient_smoke"]["code_end"],
-            floor_datum_px=112,
+            floor_datum_px=112, legacy_release=version < 14,
         )
     crc1, crc2 = calculate_crc_6102(rom)
     proof_harness.v01.put32(rom, 0x10, crc1)
@@ -148,7 +148,7 @@ def main() -> None:
     parser.add_argument("clean", type=Path)
     parser.add_argument("mkt", type=Path)
     parser.add_argument("-o", "--output", type=Path, required=True)
-    parser.add_argument("--version", type=int, choices=(1, 6, 7, 8, 9, 10, 11, 12, 13), default=1)
+    parser.add_argument("--version", type=int, choices=(1, 6, 7, 8, 9, 10, 11, 12, 13, 14), default=1)
     args = parser.parse_args()
     if args.output.resolve() in {args.clean.resolve(), args.mkt.resolve()}:
         parser.error("Choose a separate output path")

@@ -47,8 +47,9 @@ def test_lift_block_press_air_throws_through_the_shared_dispatch(mkt: bytes) -> 
     assert (smoke.paired_rate, smoke.wait_before_pair, smoke.wait_after_release) == (3, 3, 10)
     assert smoke.damage == 32 and smoke.caster_drop == (0, 0x14666, 0x6CCC)
     assert smoke.victim_motion == ((0x26666, -0x51999, 0x6CCC),)
+    assert smoke.impact_motion == (0x35555, 0xD0000)
     assert (kano.reach_x_exclusive, kano.reach_y_exclusive, kano.damage) == (65, 69, 16)
-    assert kano.solo_animation == () and len(kano.victim_motion) == 2
+    assert kano.solo_animation == () and len(kano.victim_motion) == 2 and kano.impact_motion is None
     with pytest.raises(ValueError, match="expected one call"):
         air_throw.read(mkt, 7)  # Sektor's Block handler has no air-throw transfer
 

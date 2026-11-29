@@ -165,6 +165,7 @@ class Body:
     script_sounds: dict[int, int] = field(default_factory=dict)  # host primary slot -> donor ft_sound index
     loop_scripts: frozenset[int] = frozenset()  # secondary_scripts keys that end in the donor's loop
     reverse_scripts: frozenset[int] = frozenset()  # secondary_scripts keys played backwards
+    branch_scripts: frozenset[int] = frozenset()  # resolve fighter-ID branches in these scripts
 
 
 @dataclass(frozen=True)

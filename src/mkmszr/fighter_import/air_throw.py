@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from struct import unpack_from
 
 from . import decompile, reading
 from .mkt_fighter import MktRom
@@ -18,6 +19,7 @@ SOLO_PHASE = 0x80042668
 PAIRED_PHASE = (0x8000DC24, 0x80075774)
 RELEASE = 0x80042580
 LAND_AND_BOUNCE = 0x80041998
+LANDING_POSE_AND_SOUND = 0x80041948
 DAMAGE_OPPONENT = 0x8006D824
 JUMP = 0x8006EC50
 SLEEP = 0x8005A88C
@@ -42,6 +44,7 @@ class AirThrow:
     damage: int
     victim_motion: tuple[tuple[int, int, int], ...]  # ordered signed 16.16 x, y, gravity
     caster_drop: tuple[int, int, int]
+    impact_motion: tuple[int, int] | None = None  # terminal paired displacement in donor 16.16 pixels/tick
 
 
 def _one(routine: reading.Reading, targets: tuple[int, ...]) -> reading.Call:
@@ -64,6 +67,36 @@ def _motion(call: reading.Call) -> tuple[int, int, int]:
         return (v ^ 0x80000000) - 0x80000000
 
     return signed(x), signed(y), signed(gravity)
+
+
+def _impact_motion(rom: MktRom, fighter: int, table: int, slot: int, rate: int) -> tuple[int, int]:
+    """Read the ending velocity implied by a stock paired victim's position script."""
+    heap = rom.heap_bytes(fighter)
+    root = (rom.table0(fighter) if table == 0 else rom.table1(fighter))[slot]
+    offsets: list[tuple[int, int]] = []
+    for at in range(root, min(root + 64 * 12, len(heap) - 3), 12):
+        (token,) = unpack_from(">I", heap, at)
+        if token == 0:
+            break
+        if token != 0x0A or at + 12 > len(heap):
+            raise ValueError("unrecognized paired impact placement")
+        _, dx, dy, frame = unpack_from(">IhhI", heap, at)
+        if not 0x20 <= frame < len(heap):
+            raise ValueError("unrecognized paired impact frame")
+        # Token 0x0A uses signed coordinates, truncated after multiplication.
+        offsets.append((int(dx * 80 / 100), int(dy * 85 / 100)))
+    else:
+        raise ValueError("paired impact placement has no terminator")
+    if len(offsets) < 2:
+        raise ValueError("paired impact needs two position samples")
+    (old_x, old_y), (last_x, last_y) = offsets[-2:]
+    # MKMSZ's jump takes positive away from the player; donor positions are
+    # relative to the player but oriented by the victim's facing.
+    dx = last_x - old_x if last_x >= 0 else old_x - last_x
+    dy = last_y - old_y
+    if dy <= 0 or rate <= 0:
+        raise ValueError("paired impact does not move toward the ground")
+    return dx * 0x10000 // rate, dy * 0x10000 // rate
 
 
 def _geometry(handler: reading.Reading, transfer: reading.Call) -> tuple[int, int, int, int]:
@@ -132,10 +165,13 @@ def read(mkt: bytes, fighter: int) -> AirThrow:
     (release,) = _constants(release_call.args[:1])
     release_body = reading.read(mkt, release)
     bounce = [call for call in release_body.calls if call.target == LAND_AND_BOUNCE]
+    impact_motion = None
     if len(bounce) == 1 and len(release_body.calls) == 1:
         (damage,) = _constants(bounce[0].args[:1])
         motion_body = reading.read(mkt, LAND_AND_BOUNCE)
         _one(motion_body, (DAMAGE_OPPONENT,))
+        _one(motion_body, (LANDING_POSE_AND_SOUND,))
+        impact_motion = _impact_motion(rom, fighter, victim_table, victim_slot, paired_rate)
     else:
         (damage,) = _constants(_one(release_body, (DAMAGE_OPPONENT,)).args[:1])
         motion_body = release_body
@@ -155,5 +191,5 @@ def read(mkt: bytes, fighter: int) -> AirThrow:
     return AirThrow(
         entry.entry, body.entry, caster_min, dx, dy, victim_min, (caster_table, caster_slot),
         (victim_table, victim_slot), solo_animation, paired_rate, before, after,
-        release, damage, motions, drop,
+        release, damage, motions, drop, impact_motion,
     )

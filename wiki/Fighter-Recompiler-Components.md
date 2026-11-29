@@ -199,6 +199,12 @@ On release, the victim falls through `0x800321D0`, receives the donor's 32 damag
 
 **Allocation, proof v13.** Air-grab payload ROM `[0x00F12B00,0x00F134EC)` maps to KSEG1 `[0xA01B1F20,0xA01B290C)`, after ambient FX in the file-`0x1B` proof reservation. Relocated fighter file `0x87` is `0x4DDF0` bytes including ambient art, within the prior `0x4E544` allocation bound. The body importer verifies the rebuilt type-5 frames against the donor decode.
 
+**Opening and impact, proof v14 (manual validation Pending).** MKT runs table-0 slot `0x23` through `0x80042668 → 0x8000DB98`. In Smoke's heap, root `0x1180` uses token `0x08` twice. Fighter `0x0E` takes the branch to `0x6C4` and plays `0x24E4, 0x24F8` at four donor ticks per frame. V13 skipped the branches and imported the four fallback frames. With fighter-ID branches resolved, the solo phase runs four host updates, followed by the existing two-update pre-pair wait. Paired caster and victim frame order carries forward.
+
+MKT's victim release calls `0x80041948` to snap to the floor and play voice group 2, then applies damage and starts the bounce. V13 used a zero-velocity fall before the bounce. For this donor release shape, SMRE now reads the terminal pair placement in the donor victim script. The final token-`0x0A` samples are `(95, -9)` and `(108, 38)` before the stock 80% X and 85% Y scales. Their displacement at the donor pair rate lowers to an outward and downward host velocity of `(0x471C6, 0x115555)`, passed to `0x800321D0` for visible travel to floor contact. At landing the release calls native knockdown cue `0x800546E8` before damage and the existing bounce. The interrupted hold uses the ordinary fall path.
+
+**Allocation, proof v14.** The Block entry and payload start match v13. The new air-grab payload's exclusive end is ROM `0x00F13540` / KSEG1 `0xA01B2960`. Relocated file `0x87` is `0x4CAC8` bytes.
+
 ### Special actions (milestone 4 step 3, 2026-11-11)
 
 `fighter_import.lower_special` turns a move program into a host special in the slot of the Sub-Zero power it replaces.
