@@ -238,8 +238,9 @@ def test_cyber_smoke_cli_composition(tmp_path: Path) -> None:
         "--edition-name", "SMOKE", "--fighter", "cyber-smoke", "--debug-all-keys",
     ]) == 0
     rom = output.read_bytes()
-    # v21 (2026-11-29): his full MKT throw (table-0-only script starts); v20 was e624b3da...
-    assert hashlib.sha256(rom).hexdigest() == "8e880ade81984f9a29af2ef5dac7321b4e1745ae2d3941f8aefdaa316de71d78"
+    # v22 (2026-11-29): his MKT throw as MKT plays it (grab and throw phases, the last throw frame
+    # held, then stance; phase_slots "phases:2"); v21 8e880ade..., v20 e624b3da...
+    assert hashlib.sha256(rom).hexdigest() == "fbd023b1ed355fcaea31a34652fe9d44af8110df3b0349415bef6e12fd2f175e"
     start = fs._be32(rom, body_build.FILE_TABLE_87)
     end = fs._be32(rom, body_build.FILE_TABLE_87 + 4)
     assert end - start <= body_build.PRODUCT_END

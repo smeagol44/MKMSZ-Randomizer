@@ -1115,6 +1115,10 @@ def phase_fill(clean_file: bytes, slot: int, phases: list[list[int]], mode: str 
     before them ``stance``, after them the retract scaled over the remaining positions.
     Sektor's accepted throw (proof v55) has its visuals two places late (``shift:-2``);
     Reptile's MKT throw lands right one place early (owner, inputs proofs v01-v02).
+    ``phases:N``: only the first *N* donor phases are played (MKT's throw routine animates
+    those), phase by phase as ``phases``; later host phases hold the last played frame and the
+    last host position shows ``stance`` (Cyber Smoke: MKT ``0x80040720`` plays the grab and the
+    throw, holds the throw's last frame and returns to stance; owner, 2026-11-29).
     ``scale``: the host positions of every phase but the last show the donor frames of every
     phase but the last (its retract), scaled by position; the last host phase shows the
     retract, scaled. For a donor throw much longer than the host's: Sektor's MKT throw (4
@@ -1149,6 +1153,24 @@ def phase_fill(clean_file: bytes, slot: int, phases: list[list[int]], mode: str 
                 k, n = after.index(p), len(after)
                 seq.append(retract[0] if n == 1 else retract[round(k * (len(retract) - 1) / (n - 1))])
         return dict(zip(positions, seq, strict=True))
+    if mode.startswith("phases:"):
+        played = phases[: int(mode[7:])]
+        if not played:
+            raise LayoutError(f"slot 0x{slot:02X}: no donor phase is played")
+        out = {}
+        positions_by_phase = [p for p in host if p]
+        for k, positions in enumerate(positions_by_phase):
+            n = len(positions)
+            if k < len(played):
+                src = played[k]
+                for i, pos in enumerate(positions):
+                    out[pos] = src[0] if n == 1 else src[round(i * (len(src) - 1) / (n - 1))]
+            else:  # MKT holds its last played frame, then returns to the stance
+                for pos in positions:
+                    out[pos] = played[-1][-1]
+        if len(positions_by_phase) > len(played) and stance is not None:
+            out[positions_by_phase[-1][-1]] = stance
+        return out
     if mode == "scale":
         hosts = [ph for ph in host if ph]
         lead = [p for ph in (hosts[:-1] if len(hosts) > 1 else hosts) for p in ph]
