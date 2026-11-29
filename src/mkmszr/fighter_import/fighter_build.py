@@ -333,6 +333,9 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
         bytes(body.file), stock=body.clean_file, flipped=body.flipped,
         slide="slide" in d.body.common_animations,
     )  # fmt: skip
+    # host code entering the knockdown at Sub-Zero's offsets (the pit fall's pose on the ground)
+    for off, (old, new) in common_moves.knockdown_entries(file87, body.clean_file, clean).items():
+        _guarded(rom, off, old, new)
     combo_graph = combos.donor_graph(mkt, donor_id)
     vs, samples_end = voices.install(rom, clean, mkt, donor_id, VOICE_CHAINS, SAMPLE_ROM)
     used_voices = len(set(vs.category.values()) - {None})
