@@ -15,7 +15,8 @@ from mkmszr.fighter_import.mips import Assembler
 SCHEDULER_SITE = 0x800131A4
 SCHEDULER = 0x80028610
 LIVE_PUFF_LIMIT = 3
-GAMEPLAY_STATE = 1
+STAGE_EVENT_STATE = 0x802ECE18
+ACTIVE_STAGE = 2  # native Pause and Inventory entry both use this stage event state
 
 # Four bursts over 18 gameplay updates. Positions in sprite pixels centred on
 # MKMSZ's body anchor, with the range of MKT's paired ambient children.
@@ -27,7 +28,7 @@ BURSTS = (
 )
 
 
-def emit(a: Assembler) -> None:
+def emit(a: Assembler, *, legacy_pause_gate: bool = False) -> None:
     """Call the native scheduler, then admit a new burst if the stage can host it."""
     a.label("ambient_tick")
     a.addiu("sp", "sp", -0x28)
@@ -36,9 +37,18 @@ def emit(a: Assembler) -> None:
         a.sw(register, 0x10 + 4 * i, "sp")
     a.jal(SCHEDULER)
     a.li("t0", lower_projectile.GAME_STATE)
-    a.lh("t0", 0, "t0")
-    a.li("t1", GAMEPLAY_STATE)
-    a.bne("t0", "t1", "ambient_done")
+    if legacy_pause_gate:
+        a.lh("t0", 0, "t0")
+        a.li("t1", 1)
+        a.bne("t0", "t1", "ambient_done")
+    else:
+        # Ordinary entry sets this halfword to 0; Start resume sets it to 1.
+        a.lhu("t1", 0, "t0")
+        a.slti("t1", "t1", 2)
+        a.beqz("t1", "ambient_done")
+        a.lhu("t1", STAGE_EVENT_STATE - lower_projectile.GAME_STATE, "t0")
+        a.li("t0", ACTIVE_STAGE)
+        a.bne("t1", "t0", "ambient_done")
     a.li("t0", host.PLAYER_CTRL)
     a.lw("a0", 0, "t0")
     a.beqz("a0", "ambient_done")
@@ -141,7 +151,9 @@ def emit(a: Assembler) -> None:
             a.raw(((dy * host.UNITS_PER_TEXEL) << 16) | ((dx * host.UNITS_PER_TEXEL) & 0xFFFF))
 
 
-def install(rom: bytearray, clean: bytes, mkt: bytes, payload_end: int) -> dict[str, int]:
+def install(
+    rom: bytearray, clean: bytes, mkt: bytes, payload_end: int, *, legacy_pause_gate: bool = False
+) -> dict[str, int]:
     # MKT's body smoke and rocket smoke use the same five ring descriptors.
     source = mkt_effects.read(mkt, 4, 3)
     dictionary = mkt_effects.SHARED_DICTIONARY - 0x80000000
@@ -167,7 +179,7 @@ def install(rom: bytearray, clean: bytes, mkt: bytes, payload_end: int) -> dict[
     a.la("t9", "ambient_tick")
     a.jr("t9")
     a.nop()
-    emit(a)
+    emit(a, legacy_pause_gate=legacy_pause_gate)
     effects.emit_spawn(a, "ambient_spawn", "ambient_puff")
     effects.emit_process(a, "ambient_puff", render_position=True, drift=(0x7000, -0x20000))
     effects.emit_descriptor(a, "ambient_descriptor", placed, art, (source.ticks_per_frame + 1) // 2,

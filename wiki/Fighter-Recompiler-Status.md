@@ -2,9 +2,15 @@
 
 > **Scope:** living progress page for the fixed [Fighter recompiler plan](Fighter-Recompiler-Plan). It records the current milestone, the task list and acceptance checklist agreed when each milestone starts, debt, owner decisions and baseline identities. Update it in the same PR as the work it records. The plan itself is not edited here.
 
+## Cyber Smoke proof v11
+
+**Implementation-confirmed, manual validation Pending.** In v10 the owner accepted the rope and reported seeing a few body puffs only after pausing and resuming. The v10 emitter required scheduler mode 1. Ordinary stage entry writes mode 0, while native Pause sets mode 3 and Start resume writes mode 1. The v11 emitter accepts modes 0 and 1 only during the active stage event state. The existing actor, process, visibility and pool checks still apply, with a cap of three live puffs. See [ambient fighter smoke](Fighter-Recompiler-Components#ambient-fighter-smoke).
+
+Build with `--version 11`. SHA-256 `67737b04eaa74613152a49982ad50a404000dfd898ec3147ef020c6e20556d67`, CRC1/CRC2 `72CDD067 / CAFF7DE3`. All differing bytes are in the ambient smoke wrapper. V10 rebuilds byte for byte. The first manual check is sustained smoke after entering a stage and standing idle without opening Pause.
+
 ## Cyber Smoke proof v10
 
-**Implementation-confirmed, manual validation Pending.** Body smoke uses the five shared MKT ring frames. The disposable proof admits at most three live puff processes, including allocation and release. It keeps the effect in the proof harness as approved by the owner. SMRE now reads the delayed reel cue selection from the shared MKT spear callback. The ROM plays the existing donor launch event `0xFF` and one of donor events `0xFD`/`0xFE` after two successful pull updates. The three cues respect the donor track's defaults with centred pan. See [tether and ambient smoke](Fighter-Recompiler-Components#ambient-fighter-smoke).
+**Rope Runtime-confirmed bounded (owner). Body smoke needs correction.** The owner saw a few puffs after resuming from Pause and none during ordinary play. Body smoke uses the five shared MKT ring frames. The disposable proof admits at most three live puff processes, including allocation and release. It keeps the effect in the proof harness as approved by the owner. SMRE now reads the delayed reel cue selection from the shared MKT spear callback. The ROM plays the existing donor launch event `0xFF` and one of donor events `0xFD`/`0xFE` after two successful pull updates. The three cues respect the donor track's defaults with centred pan. See [tether and ambient smoke](Fighter-Recompiler-Components#ambient-fighter-smoke).
 
 Build with `--version 10` from the supported clean N64 inputs. SHA-256 `9743a1f16c4f40baaa10d39a95e08daaac87c5d37dafa3a4e34b63643d897139`, CRC1/CRC2 `72CDD067 / CAFF7DE3`. The v09 build still reproduces byte for byte. Check the launch on a miss and then a successful grounded reel using **Back, Back + Low Punch**. Check that puffs rise near Smoke while idle and moving, stop spawning while invisible, freeze in Pause and resume after a stage change. Stage headroom and the audible comparison with MKT remain Pending.
 

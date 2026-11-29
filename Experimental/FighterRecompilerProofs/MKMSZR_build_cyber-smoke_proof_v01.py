@@ -88,7 +88,7 @@ def build(
     if hashlib.sha256(clean).hexdigest() != proof_harness.v01.CLEAN_SHA256:
         raise ValueError("Expected the clean MKMSZ USA Rev. 0 ROM")
     fighter = description.load("cyber-smoke")
-    if version in (6, 7, 8, 9, 10):
+    if version in (6, 7, 8, 9, 10, 11):
         # Select the donor command and route it to Ice Blast in the disposable proof.
         # SMRE reads the move from MKT, including the child callback and strike.
         fighter = replace(
@@ -124,7 +124,9 @@ def build(
     proof_harness.v01.proof_base(rom)
     proof_harness.harness(rom)
     if version >= 10:
-        built.report["ambient_smoke"] = cyber_smoke_ambient.install(rom, clean, mkt, private_end)
+        built.report["ambient_smoke"] = cyber_smoke_ambient.install(
+            rom, clean, mkt, private_end, legacy_pause_gate=version == 10
+        )
     crc1, crc2 = calculate_crc_6102(rom)
     proof_harness.v01.put32(rom, 0x10, crc1)
     proof_harness.v01.put32(rom, 0x14, crc2)
@@ -136,7 +138,7 @@ def main() -> None:
     parser.add_argument("clean", type=Path)
     parser.add_argument("mkt", type=Path)
     parser.add_argument("-o", "--output", type=Path, required=True)
-    parser.add_argument("--version", type=int, choices=(1, 6, 7, 8, 9, 10), default=1)
+    parser.add_argument("--version", type=int, choices=(1, 6, 7, 8, 9, 10, 11), default=1)
     args = parser.parse_args()
     if args.output.resolve() in {args.clean.resolve(), args.mkt.resolve()}:
         parser.error("Choose a separate output path")

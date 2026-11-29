@@ -24,15 +24,18 @@ def _module(name: str):
 
 
 @pytest.mark.parametrize(
-    ("live", "state", "stealth", "active_player", "expected"),
+    ("live", "state", "stage_event", "stealth", "active_player", "expected"),
     [
-        (0, 1, False, True, 2), (1, 1, False, True, 2),
-        (2, 1, False, True, 1), (3, 1, False, True, 0),
-        (0, 3, False, True, 0), (0, 1, True, True, 0),
-        (0, 1, False, False, 0),
+        (0, 0, 2, False, True, 2), (1, 0, 2, False, True, 2),
+        (2, 0, 2, False, True, 1), (3, 0, 2, False, True, 0),
+        (0, 1, 2, False, True, 2), (0, 2, 2, False, True, 0),
+        (0, 3, 2, False, True, 0), (0, 0, 7, False, True, 0),
+        (0, 0, 2, True, True, 0), (0, 0, 2, False, False, 0),
     ],
 )
-def test_ambient_puff_admission(live: int, state: int, stealth: bool, active_player: bool, expected: int) -> None:
+def test_ambient_puff_admission(
+    live: int, state: int, stage_event: int, stealth: bool, active_player: bool, expected: int
+) -> None:
     ambient = _module("cyber_smoke_ambient")
     base = 0xA0100000
     a = Assembler(base, cached_calls=True)
@@ -45,6 +48,7 @@ def test_ambient_puff_admission(live: int, state: int, stealth: bool, active_pla
     actor, player, source_file = 0x80200000, 0x80201000, 0x80300000
     sentinel = lower_projectile.CONTROLLER_LIST
     m.store(lower_projectile.GAME_STATE, state << 16)
+    m.store(ambient.STAGE_EVENT_STATE, stage_event << 16)
     m.store(host.PLAYER_CTRL, player)
     m.store(lower_projectile.PLAYER_ACTOR, actor)
     m.store(player + host.CTRL_ACTOR, actor)
