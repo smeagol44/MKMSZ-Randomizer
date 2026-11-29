@@ -47,6 +47,21 @@ def test_reptile_icons_replace_his_slots_only() -> None:
 
 
 @needs_roms
+def test_smoke_has_distinct_native_special_icons() -> None:
+    clean, mkt = Path(CLEAN).read_bytes(), Path(MKT).read_bytes()
+    rom = bytearray(clean)
+    fighter = fd.load("cyber-smoke")
+    fi.apply(rom, mkt, fighter.donor_fighter_id, fighter.icons)
+    icons = fi.stock_icons(_package(rom))
+    special = ["ice-blast", "directional-ice", "freeze-on-contact"]
+    assert len({icons[POWER_ICONS[name]] for name in special}) == len(special)
+    empty = icons[POWER_ICONS["ice-clone"]]
+    assert all(icons[POWER_ICONS[name]] != empty for name in special)
+    stock_mask = [p != 0 for p in fi.stock_icons(_package(clean))[POWER_ICONS["ice-blast"]]]
+    assert all([p != 0 for p in image] == stock_mask for image in icons.values())
+
+
+@needs_roms
 @pytest.mark.parametrize(("fighter", "donor"), [("reptile", 19), ("rayden", 24)])
 def test_every_layer_fits_its_crop(fighter: str, donor: int) -> None:
     mkt = Path(MKT).read_bytes()

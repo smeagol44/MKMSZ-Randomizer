@@ -1,6 +1,6 @@
 """Fighter swap: replace Sub-Zero with a fighter imported from the MKT donor ROM.
 
-Every importable fighter (Reptile, Rayden and, since SMRE step 3 on 2026-11-27, Sektor) is
+Every importable fighter is
 built from its description (``fighter_import.fighter_build.production``) on the clean MKMSZ ROM
 and the user's MKT ROM; this patch moves the fighter's changes into the randomizer ROM:
 
@@ -25,16 +25,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from ..config import OutfitConfig
+from ..config import FIGHTERS, OutfitConfig
 from ..errors import PatchError
 from ..fighter_import import outfit
 from ..rom import RomImage
 from .base import PatchContext
 
-FIGHTERS = ("sub-zero", "sektor", "reptile", "rayden")
-# Fighters built from their description (fighter_import.fighter_build, milestone 5): every word
-# the build changes is the fighter's, so no list is kept here.
-DESCRIBED = ("reptile", "rayden", "sektor")  # Sektor since SMRE step 3 (2026-11-27)
+# Each imported fighter is built from its description, using the same placement.
+DESCRIBED = tuple(fighter for fighter in FIGHTERS if fighter != "sub-zero")
 OUTPUT_SIZE = 0x02000000
 CLEAN_SIZE = 0x01000000
 FIXED_VA = 0xA01B30F0  # production pool tail after the Inventory legend (ends 0x801B30E6)

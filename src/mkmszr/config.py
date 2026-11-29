@@ -6,7 +6,8 @@ from typing import Literal
 DifficultyMode = Literal["very_easy", "easy", "medium", "hard", "very_hard"]
 GlobalCompletionMode = Literal["all_85", "game_beatable"]
 CompletionMode = Literal["all_checks", "beatable"]
-Fighter = Literal["sub-zero", "sektor", "reptile", "rayden"]
+Fighter = Literal["sub-zero", "sektor", "reptile", "rayden", "cyber-smoke"]
+FIGHTERS = ("sub-zero", "sektor", "reptile", "rayden", "cyber-smoke")
 # Imported fighters with an outfit recolour (fighter_import.outfit); the others keep their own
 # colours, so their outfit option must stay vanilla.
 OUTFIT_FIGHTERS = ("sub-zero", "sektor", "reptile", "rayden")
@@ -60,8 +61,8 @@ class RandomizerConfig:
     randomizer: bool = True
 
     def __post_init__(self) -> None:
-        if self.fighter not in ("sub-zero", "sektor", "reptile", "rayden"):
-            raise ValueError("fighter must be sub-zero, sektor, reptile or rayden")
+        if self.fighter not in FIGHTERS:
+            raise ValueError(f"fighter must be one of {', '.join(FIGHTERS)}")
         if type(self.randomizer) is not bool:
             raise ValueError("randomizer must be a boolean")
         if not self.randomizer and self.fighter == "sub-zero":

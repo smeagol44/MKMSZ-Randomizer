@@ -21,6 +21,7 @@ The blob runs from KSEG1 (no instruction cache), as the raw-loaded payload befor
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from .mips import Assembler
@@ -213,6 +214,7 @@ def emit_fixed(
     table_offset: int,
     refs: list[StockRef],
     trampolines: list[int],
+    trampoline_emitters: dict[int, Callable[[Assembler, str], None]] | None = None,
 ) -> dict[int, str]:
     """The fixed part: ``rel_load`` (the wrapper for ``jal loader`` with ``a0 = file_id``
     in the delay slot), the relocator, one trampoline per entry of ``trampolines``
@@ -265,15 +267,19 @@ def emit_fixed(
     emit_relocator(a)
 
     labels = {}
+    trampoline_emitters = trampoline_emitters or {}
     for k, offset in enumerate(trampolines):
         label = f"rel_tramp{k}"
         labels[offset] = label
         a.label(label)
         slot = f"rel_slot{k}"
-        a.la("t9", slot)
-        a.lw("t9", 0, "t9")
-        a.jr("t9")
-        a.nop()
+        if offset in trampoline_emitters:
+            trampoline_emitters[offset](a, slot)
+        else:
+            a.la("t9", slot)
+            a.lw("t9", 0, "t9")
+            a.jr("t9")
+            a.nop()
     for k in range(len(trampolines)):
         a.label(f"rel_slot{k}")
         a.raw(0)

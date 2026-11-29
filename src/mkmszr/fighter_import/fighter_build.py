@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import dataclasses
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any
 
 from . import (
@@ -308,9 +309,13 @@ class _Pool:
 
 
 def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
-          indirect: dict[str, int] | None = None) -> Built:  # fmt: skip
+          indirect: dict[str, int] | None = None,
+          description: fd.FighterDescription | None = None,
+          allow_extended_effects: bool = False, compact_body: bool = False) -> Built:
     validate_mkt_n64_rev2(mkt)
-    d = fd.load(name)
+    d = description if description is not None else fd.load(name)
+    if d.id != name:
+        raise BuildError("fighter description ID does not match the build name")
     donor_id = d.donor_fighter_id
     donor = body_build.Donor(mkt, donor_id)
     rom = bytearray(clean)
@@ -327,8 +332,32 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
         if move not in programs:
             raise BuildError(f"{move}: no move program")
 
+    scripts = dict(d.body.secondary_scripts)
+    for move in order:
+        steps = programs[move].steps
+        tether = next((step["tether"] for step in steps if step["op"] == "projectile" and "tether" in step), None)
+        if tether is None:
+            continue
+        cast = next(step["anim"] for step in steps if step["op"] == "animate")
+        root = (_int(cast["table"]), _int(cast["slot"]))
+        phases = 2 if any(step["op"] == "finish" for step in steps) else 1
+        requested = {root: phases}
+        ptune = d.specials.get(move, {}).get("projectile", {})
+        pose = tether.get("tension", {}).get("reel_pose")
+        if pose and not (ptune.get("legacy_tether_contact") or ptune.get("legacy_tether_reel_pose")):
+            pose_root = (_int(pose["table"]), _int(pose["slot"]))
+            requested[pose_root] = max(requested.get(pose_root, 0), _int(pose["part"]))
+        for root, phases in requested.items():
+            if not any((table, slot) == root and count >= phases for table, slot, count in scripts.values()):
+                key = next((k for k in range(body_build.VIRTUAL_SCRIPT, 0x80) if k not in scripts), None)
+                if key is None:
+                    raise BuildError(f"{move}: no virtual animation slot for the tether body")
+                scripts[key] = (*root, phases)
+    if scripts != d.body.secondary_scripts:
+        d = dataclasses.replace(d, body=dataclasses.replace(d.body, secondary_scripts=scripts))
+
     # ---- body, file 0x87 ------------------------------------------------------------------
-    body = body_build.build_body(d, clean, mkt, body_build.Extras(), rom=rom)
+    body = body_build.build_body(d, clean, mkt, body_build.Extras(), rom=rom, compact=compact_body)
     file87 = common_moves.apply(
         bytes(body.file), stock=body.clean_file, flipped=body.flipped,
         slide="slide" in d.body.common_animations,
@@ -379,6 +408,7 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
     fighter_sounds: dict[int, int] = dict([script_sound]) if script_sound else {}
     footsteps: dict[str, tuple[int, ...]] = {}
     effect_art: dict[int, tuple[effects.EffectArt, effects.EffectLayout, dict[str, Any]]] = {}
+    extended_effects: list[tuple[int, effects.EffectArt, dict[str, Any]]] = []
     fx_info: dict[tuple[str, str], mkt_effects.MktEffect] = {}  # (move, "trail" | "impact")
     fx_places: dict[str, list[tuple[int, int]]] = {}  # move -> its trail's offset per homing direction
     projectile_events: dict[int, int] = {}  # projectile sounds hosted so far: fighter sound -> event
@@ -402,6 +432,13 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
         proj = next((s for s in steps if s["op"] == "projectile"), None)
         if proj is not None:
             ptune = tune.get("projectile", {})
+            if "tether" in proj:
+                tether = dict(proj["tether"])
+                if ptune.get("legacy_tether_contact"):
+                    tether.pop("tension", None)
+                if ptune.get("legacy_tether_audio"):
+                    tether.pop("reel_sound", None)
+                proj = dict(proj, tether=tether)
             if "offset_px" in ptune:
                 proj = dict(proj, offset=[_int(v) for v in ptune["offset_px"]])
             if ptune.get("box") == "centre_on_art":
@@ -429,12 +466,17 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
                                    helper=helper,
                                    helper_slot=_int(ptune["helper_slot"]) if "helper_slot" in ptune else None,
                                    throw_rate=int(throw["rate"]),
-                                   impact_mirror=impact_mirror(proj, ptune))  # fmt: skip
+                                   impact_mirror=impact_mirror(proj, ptune),
+                                   render_dy_px=_int(ptune.get("render_dy_px", 0)))  # fmt: skip
                 needed = lp.new_sounds(proj, projectile_events)
                 events, samples_end = lp.install_sounds(
                     rom, clean, mkt, donor_id, proj, tuple(chains.take() for _ in range(needed)),
                     (samples_end + 0xF) & ~0xF, projectile_events,
                 )  # fmt: skip
+                if "reel_sound" in proj.get("tether", {}):
+                    report.setdefault("reel_sounds", {})[move] = {
+                        key: event for key, event in events.items() if key.startswith("reel_")
+                    }
                 stock = lp.host_reaction(proj["strike"]["reaction"])
                 helper_label = f"{move}_helper" if helper is not None else None
                 art_of[akey] = (art, events, helper_label)
@@ -490,6 +532,9 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
         for fx, spec in tune.get("effects", {}).items():
             art_fx = effects.mkt_animation_art(mkt, _int(spec["animation"]), _int(spec["dictionary"]))
             placed = effects.layout(art_fx, _free_from(file87, body.chain_start))
+            if placed.end > body_build.TYPE_END and allow_extended_effects:
+                extended_effects.append((int(fx), art_fx, spec))
+                continue
             if placed.end > body_build.TYPE_END or set(file87[placed.offset : placed.end]) != {0xFF}:
                 raise BuildError(f"{move}: effect {fx} art does not fit the fighter file")
             file87[placed.offset : placed.end] = placed.data
@@ -551,7 +596,28 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
             motions.update(made)
     if len(file87) != body_build.FILE87_SIZE:
         raise BuildError("the fighter file changed size")
-    rom[body_build.FILE87_ROM : body_build.FILE87_ROM + len(file87)] = file87
+    for fx, art_fx, spec in extended_effects:
+        start = _free_from(file87, body.chain_start)
+        prefix, placed = effects.layout_split(art_fx, start, body_build.TYPE_END, len(file87), fill_gap=compact_body)
+        if placed.end >= body_build.SAFE_END:
+            raise BuildError(f"effect {fx} would exceed the fighter file budget")
+        if any(b != 0xFF for b in file87[start:start + len(prefix)]):
+            raise BuildError(f"effect {fx} would overwrite fighter data")
+        file87[start:start + len(prefix)] = prefix
+        file87 += placed.data
+        effect_art[fx] = (art_fx, placed, spec)
+        report.setdefault("extended_effects", []).append((fx, start, len(prefix), placed.offset, placed.end))
+    if extended_effects:
+        start, limit = TAIL
+        end = start + len(file87)
+        if len(rom) != 0x01000000 or end > limit:
+            raise BuildError("extended fighter file would exceed its ROM reservation")
+        rom += b"\xff" * (OUTPUT_SIZE - len(rom))
+        _guarded(rom, body_build.FILE_TABLE_87, body_build.FILE87_ROM, start)
+        _guarded(rom, body_build.FILE_TABLE_87 + 4, body_build.FILE87_ROM + body_build.FILE87_SIZE, end)
+        rom[start:end] = file87
+    else:
+        rom[body_build.FILE87_ROM : body_build.FILE87_ROM + len(file87)] = file87
 
     # ---- payload ---------------------------------------------------------------------------
     # Ice costs: the description's (owner decisions), else none for a movement ability (owner
@@ -625,10 +691,36 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
                 if key in script_words and _int(s["anim"]["offset"]) >= script_words[key]:
                     raise BuildError(f"{move}: pose offset {s['anim']['offset']} is past the "
                                      f"{script_words[key]} words of script {key}")  # fmt: skip
+        tether_pending, tether_reel = None, None
+        if g is not None and "tether" in projectile_of[move]:
+            # Replace the donor's post-launch wait and closing animation with the
+            # projectile/victim handoff. The donor cast, sound and launch still drive the action.
+            shot = next(i for i, step in enumerate(steps) if step["op"] == "projectile")
+            if [s["op"] for s in steps[shot + 1:]] != ["sleep", "finish", "end"]:
+                raise BuildError(f"{move}: unexpected recovery after tether launch")
+            steps = [*steps[:shot + 1], steps[-1]]
+            data = f"g{_gid(g)}_"
+            tether_pending = data + "pending"
+            ptune = tune.get("projectile", {})
+            pose = projectile_of[move]["tether"].get("tension", {}).get("reel_pose")
+            if pose and not ptune.get("legacy_tether_reel_pose"):
+                root = (_int(pose["table"]), _int(pose["slot"]))
+                part, frame = _int(pose["part"]), _int(pose["offset"])
+                slot = next(k for k, (t, s, count) in scripts.items() if (t, s) == root and count >= part)
+                at = body.script_offsets[slot]
+                words = [int.from_bytes(file87[o:o+4], "big") for o in range(at, at + 4 * body.script_words[slot], 4)]
+                ends = [-1, *(i for i, w in enumerate(words) if w == 0)]
+                if not 1 <= part < len(ends):
+                    raise BuildError(f"{move}: missing reel body phase")
+                index = ends[part - 1] + 1 + frame
+                if frame < 0 or index >= ends[part]:
+                    raise BuildError(f"{move}: reel pose is outside its body phase")
+                tether_reel = (data, at + 4 * index)
         records = lower_special.emit_action(
             a, f"{move}_root", steps, cost=costs[move], animations=animations,
             child=f"{move}_ball" if g else None, helper=g.helper if g else None,
             sounds=fighter_sounds, face=tune.get("face"), donor_ticks=_int(tune.get("donor_ticks", 1)),
+            sound_player="play_track_defaults" if "reel_sound" in projectile_of.get(move, {}).get("tether", {}) else "play",
             reactions=reaction_map,
             speed=lambda v: physics.fold_donor_speeds(v, v, lambda x: x, lp.UNITS_PER_PX)[0],
             footsteps=foot, stealth=f"{move}_stealth" if "stealth" in tune else None,
@@ -640,6 +732,8 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
             afterimage=afterimage_of[move][0] if move in afterimage_of else None,
             motions=motions or None,
             air_start=bool(tune.get("air_start")),  # MKT's command has no ground check (Sektor's teleport)
+            tether_pending=tether_pending,
+            tether_reel=tether_reel,
             primary_scripts={k: int.from_bytes(file87[4 * k : 4 * k + 4], "big") for k in d.body.slots},
         )  # fmt: skip
         if g is not None:
@@ -721,6 +815,8 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
             a.nop()
         effects.emit_descriptor(a, f"{move}_marker_desc", placed, mark, 1, mkt_effects.EFFECT_RESERVE)
     host.emit_sound_player(a)
+    if "reel_sounds" in report:
+        host.emit_sound_player(a, "play_track_defaults", track_defaults=True)
     throw_hooks = throw_sounds.emit_hooks(a, throw_events)
     for g in groups.values():
         if g.helper is not None and g.first:
@@ -730,6 +826,9 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
         a.raw(0)
     for g in groups.values():
         lp.emit_data(a, g.lowered, link_va, clean, data=f"g{_gid(g)}_")  # type: ignore[arg-type]
+    tethers = tuple(f"g{_gid(g)}_" for g in groups.values() if g.lowered and g.lowered.tether is not None)
+    if tethers:
+        lp.emit_tether_draw_clip(a, tethers)
     for _, records in report.get("strike_records", []):
         lower_special.emit_strike_data(a, records, link_va)
     if any(programs[m].command.get("release") for m in order):
@@ -777,6 +876,11 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
     for stage, label in throw_hooks.items():  # the stock jal enters the payload's KSEG0 alias
         site, stock, _, _ = throw_sounds.SITES[stage]
         _guarded(rom, site - VA_TO_ROM, stock, 0x0C000000 | ((a.labels[label] >> 2) & 0x03FFFFFF))
+    if tethers:
+        site = lp.TETHER_DRAW_SITE - VA_TO_ROM
+        load, mask = lp.TETHER_DRAW_WORDS
+        _guarded(rom, site, load, 0x0C000000 | ((a.labels[lp.TETHER_DRAW_LABEL] >> 2) & 0x03FFFFFF))
+        _guarded(rom, site + 4, mask, load)
     for g in groups.values():
         reaction_label = f"g{_gid(g)}_reaction"
         if reaction_label not in a.labels:  # a stock (host-kind) reaction
@@ -793,6 +897,7 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
                   chains_used=voice_chains + chains.items[: chains.used])  # fmt: skip
     report.update(payload_end=end, voices=vs.category, combos=combos_low.strings,
                   commands=low_cmd.report, samples_end=samples_end)  # fmt: skip
+    report["body_scripts"] = {key: (offset, body.script_words[key]) for key, offset in body.script_offsets.items()}
     return Built(
         bytes(rom), bytes(payload), link_va, bytes(file87), (SAMPLE_ROM, samples_end), dict(low_cmd.moved),
         selectors, dict(custom_reactions) | {_report_key(g, groups): g.reaction_slot for g in groups.values()},
@@ -932,14 +1037,22 @@ def production(clean: bytes, mkt: bytes, name: str, *, fixed_va: int = FIXED_VA)
     """
 
     from ..patches.rainbow_palette import EXPECTED_RAW_LOADER_JAL, LOAD_JAL_SITES
-    from . import relocate
+    from . import cyber_smoke_ambient as ambient
+    from . import fighter_extensions, lower_air_throw, relocate
 
-    probe = build(clean, mkt, name)
+    d, air_move, air_slots = fighter_extensions.request_scripts(mkt, fd.load(name))
+
+    def link(delta: int, indirect: dict[str, int] | None = None) -> Built:
+        made = build(clean, mkt, name, link_va=LINK_VA + delta, indirect=indirect,
+                     description=d, allow_extended_effects=True, compact_body=d.body.compact_type5)
+        return fighter_extensions.link(clean, mkt, d, made, air_move, air_slots)
+
+    probe = link(0)
     buttons = sorted(probe.moved_tables)
     fixed_k1 = fixed_va | 0x20000000
     slots = {b: fixed_k1 + 4 * k for k, b in enumerate(buttons)}
-    links = {dlt: build(clean, mkt, name, link_va=LINK_VA + dlt, indirect=slots) for dlt in (0, *LINK_DELTAS)}
-    base = links[0]
+    base = link(0, indirect=slots) if slots else probe
+    links = {dlt: link(dlt, indirect=slots) for dlt in LINK_DELTAS}
     n = len(base.payload)
     relocs = relocate.find(base.payload, links[LINK_DELTAS[0]].payload, LINK_DELTAS[0])
     for dlt in LINK_DELTAS:
@@ -973,8 +1086,7 @@ def production(clean: bytes, mkt: bytes, name: str, *, fixed_va: int = FIXED_VA)
     table = relocate.encode(relocs)
     blob_off = _free_from(file87, base.report["chain_start"])
     if blob_off + n + len(table) > body_build.TYPE_END:
-        # The body tail is taken (Rayden: his move art): append the blob to the file, inside the
-        # file-size budget the runtime-confirmed placement allowed (body_build.SAFE_END).
+        # Move art takes the body tail. Append the blob within the applicable file budget.
         blob_off = (len(file87) + 0xF) & ~0xF
         file87 += b"\xff" * (blob_off + n + len(table) - len(file87))
         if len(file87) >= body_build.SAFE_END:
@@ -990,15 +1102,20 @@ def production(clean: bytes, mkt: bytes, name: str, *, fixed_va: int = FIXED_VA)
     a = Assembler(fixed_va, cached_calls=True)
     for _ in buttons:
         a.raw(0)
+    gates = {}
+    if (rope := jal_sites.get(lp.TETHER_DRAW_SITE - VA_TO_ROM)) is not None:
+        gates[rope] = fighter_extensions.emit_tether_gate
+    if (puffs := jal_sites.get(ambient.SCHEDULER_SITE - VA_TO_ROM)) is not None:
+        gates[puffs] = partial(ambient.emit_scheduler_gate, file_offset=blob_off + puffs)
     tramp = relocate.emit_fixed(a, RAW_LOADER, FILE_87, LINK_VA, blob_off, table_off, refs,
-                                sorted(set(jal_sites.values())))  # fmt: skip
+                                sorted(set(jal_sites.values())), gates)  # fmt: skip
     fixed = a.link()
     if (fixed_va & ~0x20000000) + len(fixed) > POOL_END:
         raise BuildError(f"fixed loader (0x{len(fixed):X} bytes) does not fit the pool tail")
     load_wrapper = a.labels["rel_load"] & ~0x20000000
 
     # 32 MiB image: the fighter's changes, placed as in production.
-    image = bytearray(base.rom) + b"\xff" * (OUTPUT_SIZE - len(base.rom))
+    image = bytearray(base.rom[:len(clean)]) + b"\xff" * (OUTPUT_SIZE - len(clean))
     image[scratch[0] : scratch[1]] = clean[scratch[0] : scratch[1]]
     stock87 = (body_build.FILE87_ROM, body_build.FILE87_ROM + body_build.FILE87_SIZE)
     image[stock87[0] : stock87[1]] = clean[stock87[0] : stock87[1]]
@@ -1012,8 +1129,12 @@ def production(clean: bytes, mkt: bytes, name: str, *, fixed_va: int = FIXED_VA)
     image[f87_rom : f87_rom + len(file87)] = file87
     image[samples_rom : samples_rom + len(samples)] = samples
     entry = FILE_TABLE_ROM + FILE_87 * 12
-    if (int.from_bytes(image[entry : entry + 4], "big"), int.from_bytes(image[entry + 4 : entry + 8], "big")) != stock87:
-        raise BuildError("file 0x87 entry is not stock")
+    intermediate87 = (body_build.be32(image, entry), body_build.be32(image, entry + 4))
+    extended87 = "extended_effects" in base.report and intermediate87 == (
+        f87_rom, f87_rom + base.report["extended_effects"][-1][-1],
+    )
+    if intermediate87 != stock87 and not extended87:
+        raise BuildError("file 0x87 entry does not match the intermediate build")
     _put32(image, entry, f87_rom)
     _put32(image, entry + 4, f87_rom + len(file87))
     shift = samples_rom - s0
@@ -1029,6 +1150,12 @@ def production(clean: bytes, mkt: bytes, name: str, *, fixed_va: int = FIXED_VA)
             _put32(image, dfn, o + shift)
     for site in LOAD_JAL_SITES:
         _guarded(image, site, EXPECTED_RAW_LOADER_JAL, 0x0C000000 | ((load_wrapper >> 2) & 0x03FFFFFF))
+    # Player-only dispatch slots start at their retail handlers. The file loader
+    # enables the imported handlers after processing their runtime relocations.
+    for callback in (commands.RUN_PRESS_CALLBACK, lower_air_throw.BLOCK_PRESS_SLOT):
+        if any(ref.address == callback for ref in refs):
+            off = callback - VA_TO_ROM
+            image[off : off + 4] = clean[off : off + 4]
     for off, boff in jal_sites.items():
         _put32(image, off, 0x0C000000 | (((a.labels[tramp[boff]] & ~0x20000000) >> 2) & 0x03FFFFFF))
     manifest = {
@@ -1037,6 +1164,6 @@ def production(clean: bytes, mkt: bytes, name: str, *, fixed_va: int = FIXED_VA)
         "refs": [[r.address, r.offset, r.kseg0] for r in refs], "jal_sites": {hex(o): b for o, b in jal_sites.items()},
         "file87_rom": f87_rom, "file87_size": len(file87), "samples_rom": samples_rom,
         "samples_end": samples_rom + len(samples), "tail": TAIL, "slack": body_build.TYPE_END - blob_end,
-        "derived": sorted(tier_edits(clean, fd.load(name).tiers)),
+        "derived": sorted(tier_edits(clean, d.tiers)),
     }  # fmt: skip
     return Production(bytes(image), fixed, manifest)

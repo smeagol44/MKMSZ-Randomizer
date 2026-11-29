@@ -72,7 +72,8 @@ BG_DRAW = (
 )  # fmt: skip
 BG_PLATES = ((0x803F6378, 0, 219, 205), (0x803F6358, 0, 10, 204))  # drawn over the portraits
 # MKT fighter ids the importer can bring into MKMSZ -> RandomizerConfig.fighter.
-IMPORTABLE = {7: "sektor", 19: "reptile", 24: "rayden"}
+IMPORTABLE = {7: "sektor", 14: "cyber-smoke", 19: "reptile", 24: "rayden"}
+DONOR_NAMES = {"cyber-smoke": "smoke"}  # MKT uses SMOKE for both forms.
 
 
 class SelectScreenError(ValueError):
@@ -223,7 +224,7 @@ def render(rom: bytes, importable: dict[int, str] | None = None) -> dict:
         if len(pixels) != PORTRAIT[0] * PORTRAIT[1]:
             raise SelectScreenError("unexpected portrait data size")
         fighter = None if cell["hidden"] else importable.get(cell["fighter_id"])
-        if fighter and cell["name"].lower().replace("-", "") != fighter.replace("-", ""):
+        if fighter and cell["name"].lower().replace("-", "") != DONOR_NAMES.get(fighter, fighter).replace("-", ""):
             raise SelectScreenError(f"fighter id {cell['fighter_id']} is {cell['name']!r}, not {fighter!r}")
         x = GRID_ORIGIN[0] + CELL[0] * cell["column"]
         y = GRID_ORIGIN[1] + CELL[1] * cell["row"]

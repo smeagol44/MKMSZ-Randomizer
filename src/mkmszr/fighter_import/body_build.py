@@ -234,6 +234,51 @@ def visible_rows(fr):
     return [fr["padded"][y * fr["stride"] : y * fr["stride"] + fr["w"]] for y in range(fr["h"])]
 
 
+def _pad_type5_frame(frame: dict, left: int, top: int) -> dict:
+    """Shift pixels inside a transparent canvas and keep their actor-relative origin."""
+    width, height = frame["w"] + left, frame["h"] + top
+    stride, aligned_height = align4(width), align2(height)
+    rows = visible_rows(frame)
+    pixels = bytes(top * stride) + b"".join(
+        bytes(left) + row + bytes(stride - width) for row in rows
+    ) + bytes((aligned_height - height) * stride)
+    return {
+        **frame, "w": width, "h": height, "stride": stride, "eh": aligned_height,
+        "x": frame["x"] + left, "y": frame["y"] + top, "padded": pixels,
+        "blocks": make_blocks(pixels, stride, aligned_height),
+    }
+
+
+def align_type5_frames(frames: dict) -> dict:
+    """Choose the transparent padding that makes 4-by-2 patterns reusable across poses."""
+    # Keep the highest texture dimensions and decoded footprint within the unpadded corpus.
+    max_width = max(frame["stride"] for frame in frames.values())
+    max_height = max(frame["eh"] for frame in frames.values())
+    max_pixels = max(len(frame["padded"]) for frame in frames.values())
+    candidates = {}
+    for key, frame in frames.items():
+        variants = [frame]
+        for top, left in ((y, x) for y in range(2) for x in range(4) if x or y):
+            stride, height = align4(frame["w"] + left), align2(frame["h"] + top)
+            if stride <= max_width and height <= max_height and stride * height <= max_pixels:
+                variants.append(_pad_type5_frame(frame, left, top))
+        candidates[key] = [(variant, set(variant["blocks"]) - {ZERO_BLOCK}) for variant in variants]
+
+    chosen = {key: 0 for key in frames}
+    use = Counter(pattern for variants in candidates.values() for pattern in variants[0][1])
+    # Rerank after neighboring frames move. Three deterministic passes bound web build time.
+    for _ in range(3):
+        for key, variants in candidates.items():
+            use.subtract(variants[chosen[key]][1])
+            best = min(
+                range(len(variants)),
+                key=lambda index: sum(not use[pattern] for pattern in variants[index][1]),
+            )
+            chosen[key] = best
+            use.update(variants[best][1])
+    return {key: variants[chosen[key]][0] for key, variants in candidates.items()}
+
+
 def composite(body, part, remap=None, codec="flattened"):
     """Flatten a multi-part donor frame: nonzero ``part`` pixels (optionally remapped) over ``body``,
     both placed by their actor-relative anchors."""
@@ -937,7 +982,10 @@ def donor_loop_target(donor: Donor, root: int, frames: list[int]) -> int:
     raise LayoutError(f"script 0x{root:X} does not end in a loop the builder can copy")
 
 
-def donor_frames_by_phase(donor: Donor, root: int, starts: set[int]) -> list[list[int]]:
+def donor_frames_by_phase(
+    donor: Donor, root: int, starts: set[int], max_phases: int | None = None, *,
+    follow_fighter_branches: bool = False,
+) -> list[list[int]]:
     """Body frames of the donor script at ``root`` grouped by phase, every token skipped (with its
     operands), up to a jump/stop or the next script start. The frame after a helper step (tokens
     12 and 14) is the helper object's (token 11's actor, e.g. Reptile's forceball forming in his
@@ -949,10 +997,16 @@ def donor_frames_by_phase(donor: Donor, root: int, starts: set[int]) -> list[lis
     for _ in range(4 * MAX_SCRIPT_WORDS):
         v = donor.m32(pos)
         if v == 0:
+            # Some roots continue into projectile data after the requested body phases.
+            if max_phases is not None and sum(bool(phase) for phase in phases) >= max_phases:
+                break
             phases.append([])
             pos += 4
             if pos in starts:
                 break
+        elif follow_fighter_branches and v == 8:
+            fighter, destination = donor.m32(pos + 4), donor.m32(pos + 8)
+            pos = destination if fighter == donor.fighter_id else pos + 12
         elif MKT.is_token(v):
             if v in (1, 2):
                 break
@@ -965,6 +1019,9 @@ def donor_frames_by_phase(donor: Donor, root: int, starts: set[int]) -> list[lis
                 phases[-1].append(v)
             helper_next = False
             pos += 4
+    else:
+        if follow_fighter_branches:
+            raise LayoutError(f"script 0x{root:X} did not reach its phase end")
     return [p for p in phases if p]
 
 
@@ -1347,9 +1404,10 @@ def reduce_palette(donor_palette: list[int], usage: Counter, colours: int = 16) 
 
 
 def build_body(description: FighterDescription, clean: bytes, mkt: bytes, extras: Extras,
-               rom: bytearray | None = None) -> Body:  # fmt: skip
+               rom: bytearray | None = None, *, compact: bool = False) -> Body:  # fmt: skip
     """Build the fighter body. When ``rom`` is given (the clean 16 MiB image being built), the
-    Run-rate edit is applied to it; the file image is returned in :class:`Body`."""
+    Run-rate edit is applied to it; the file image is returned in :class:`Body`.
+    The compact link can align the body frames before encoding its shared dictionary."""
 
     body_d = description.body
     layout = body_d.layout
@@ -1371,7 +1429,8 @@ def build_body(description: FighterDescription, clean: bytes, mkt: bytes, extras
     if body_d.secondary_scripts:
         _t1 = MktRom(donor.mkt).table1(donor.fighter_id)
         _starts = set(donor.table0) | set(_t1)
-    new_scripts = {s: donor_frames_by_phase(donor, (donor.table0 if t == 0 else _t1)[i], _starts)[:n]
+    new_scripts = {s: donor_frames_by_phase(donor, (donor.table0 if t == 0 else _t1)[i], _starts, n,
+                                           follow_fighter_branches=s in body_d.branch_scripts)
                    for s, (t, i, n) in body_d.secondary_scripts.items()}  # fmt: skip
     for s in body_d.reverse_scripts:  # backwards from the last but one (MKT ani_backward)
         flat = [r for p in new_scripts[s] for r in p]
@@ -1461,6 +1520,8 @@ def build_body(description: FighterDescription, clean: bytes, mkt: bytes, extras
     n_old, n_run = len(old_groups), len(run_groups)
     # Pattern priority: extra groups (last first), then Run, then the inherited body.
     order = list(range(len(groups) - 1, n_old + n_run - 1, -1)) + list(range(n_old, n_old + n_run)) + list(range(n_old))
+    if compact:
+        frame_cache = align_type5_frames(frame_cache)
     enc = encode(frame_cache, groups, order)
 
     file87 = bytearray(clean_file)

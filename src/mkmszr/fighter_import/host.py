@@ -50,6 +50,7 @@ F_WALL_DISTANCE = 0x80034C8C  # (actor, &left, &right)
 F_AUDIO_A = 0x800008D4
 F_AUDIO_B = 0x800008DC
 F_RAW_SOUND = 0x80080A88  # (event, 0, params)
+F_RANDPER = 0x80016008
 PLAYER_CONTROL_CALLBACK = 0x80038F3C
 F_TRANSFER = 0x8004AA4C  # (selector): install TRANSFER_TABLE[selector] as the action root
 TRANSFER_TABLE = 0x800A1050  # stock selectors 0..2; proof selectors 3+ are added by builders
@@ -260,8 +261,8 @@ def play_sound(a: Assembler, event: int, player: str = "play") -> None:
     a.jal_label(player)
 
 
-def emit_sound_player(a: Assembler, label: str = "play") -> None:
-    """Subroutine ``play(event)``: the tail of stock 0x80064C18 for {event, 0x7F, ...}, a2 0x40."""
+def emit_sound_player(a: Assembler, label: str = "play", *, track_defaults: bool = False) -> None:
+    """Play an event centred. MKT fighter cues override only pan."""
 
     a.label(label)
     a.addiu("sp", "sp", -0x18)
@@ -269,7 +270,7 @@ def emit_sound_player(a: Assembler, label: str = "play") -> None:
     a.sw("s0", 0x10, "sp")
     a.move("s0", "a0")
     a.li("t0", SOUND_PARAMS)
-    a.li("t1", 0xB)
+    a.li("t1", 2 if track_defaults else 0xB)
     a.sw("t1", 0, "t0")
     a.li("t1", 0x7F)
     a.sb("t1", 4, "t0")
@@ -288,6 +289,21 @@ def emit_sound_player(a: Assembler, label: str = "play") -> None:
     a.lw("s0", 0x10, "sp")
     a.jr_ra()
     a.addiu("sp", "sp", 0x18)
+
+
+def choose_sound(a: Assembler, events: tuple[int, ...], tag: str, player: str = "play") -> None:
+    for index, event in enumerate(events[:-1]):
+        other = f"{tag}_{index}"
+        a.li("a0", 1000 // (len(events) - index))
+        a.jal(F_RANDPER)
+        a.andi("v0", "v0", 0xFFFF)
+        a.li("t0", 0x8000)
+        a.bne("v0", "t0", other)
+        play_sound(a, event, player)
+        a.beq("zero", "zero", tag)
+        a.label(other)
+    play_sound(a, events[-1], player)
+    a.label(tag)
 
 
 def exit_action(a: Assembler, hang: str = "hang") -> None:
