@@ -2,6 +2,12 @@
 
 > **Scope:** living progress page for the fixed [Fighter recompiler plan](Fighter-Recompiler-Plan). It records the current milestone, the task list and acceptance checklist agreed when each milestone starts, debt, owner decisions and baseline identities. Update it in the same PR as the work it records. The plan itself is not edited here.
 
+## Cyber Smoke proof v13
+
+**Implementation-confirmed, manual validation Pending.** The owner accepted the v12 smoke height and requested the air grab. Tap **Block** when Smoke and a nearby enemy are airborne. SMRE reads Smoke's poses, timing, reach, damage and bounce from MKT. The victim uses its stock grounded-grab animation (MKMSZ primary slot `0x26`), including MONK3's native morph to the MONK2 base file. The first proof admits ordinary process classes 2–3 with one of the verified fighter files. Start in Temple with MONK2 or MONK3. Check a successful grab through landing, a grounded Block, and a midair miss. See [air throws](Fighter-Recompiler-Components#air-throws).
+
+Build with `--version 13`. SHA-256 `91d5f184953c469e1c36b1df55ac726f020c85cda56135d2875ff8d59f1fa921`, CRC1/CRC2 `72EEEC7F / 7DBF0A2B`. Both v12 and v13 rebuild byte for byte. The proof reserves no production hooks or allocations.
+
 ## Cyber Smoke proof v12
 
 **Smoke admission Runtime-confirmed bounded (owner). Height calibration Pending.** The owner confirmed the rings now appear in v11 and supplied a paused screenshot showing their centres above Smoke's head. V12 moves all eight puff spawn offsets down 52 source pixels (104 world units) to bring the rings around the upper body before they rise. The ROM diff is eight signed Y halfwords in the ambient placement table, at `0xF12754` through `0xF1277C`. Build with `--version 12`. SHA-256 `3529b32af9f9ff636804cd4262223200d87c9d7682f2cffbec45c43b6c0af867`, CRC1/CRC2 `72CDD067 / CAFF7DE3`. V11 rebuilds byte for byte.

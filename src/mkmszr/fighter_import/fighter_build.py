@@ -893,6 +893,7 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
                   chains_used=voice_chains + chains.items[: chains.used])  # fmt: skip
     report.update(payload_end=end, voices=vs.category, combos=combos_low.strings,
                   commands=low_cmd.report, samples_end=samples_end)  # fmt: skip
+    report["body_scripts"] = {key: (offset, body.script_words[key]) for key, offset in body.script_offsets.items()}
     return Built(
         bytes(rom), bytes(payload), link_va, bytes(file87), (SAMPLE_ROM, samples_end), dict(low_cmd.moved),
         selectors, dict(custom_reactions) | {_report_key(g, groups): g.reaction_slot for g in groups.values()},

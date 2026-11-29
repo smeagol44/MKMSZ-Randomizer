@@ -15,7 +15,7 @@ sys.path.insert(0, str(HERE))
 import cyber_smoke_ambient
 
 from mkmszr.checksum import calculate_crc_6102
-from mkmszr.fighter_import import air_throw, commands, description, fighter_build
+from mkmszr.fighter_import import air_throw, commands, description, fighter_build, lower_air_throw
 from mkmszr.fighter_import.mips import Assembler
 
 SPEC = importlib.util.spec_from_file_location(
@@ -88,7 +88,7 @@ def build(
     if hashlib.sha256(clean).hexdigest() != proof_harness.v01.CLEAN_SHA256:
         raise ValueError("Expected the clean MKMSZ USA Rev. 0 ROM")
     fighter = description.load("cyber-smoke")
-    if version in (6, 7, 8, 9, 10, 11, 12):
+    if version in (6, 7, 8, 9, 10, 11, 12, 13):
         # Select the donor command and route it to Ice Blast in the disposable proof.
         # SMRE reads the move from MKT, including the child callback and strike.
         fighter = replace(
@@ -112,13 +112,17 @@ def build(
         fire = description.load("reptile").specials["invisibility"]["effects"]
         invisibility = {**invisibility, "skip": [], "effects": fire}
     fighter = replace(fighter, specials={**fighter.specials, "invisibility": invisibility})
+    grab = air_throw.read(mkt, fighter.donor_fighter_id) if version >= 7 else None
+    grab_slots: tuple[int, ...] = ()
+    if version >= 13 and grab is not None:
+        fighter, grab_slots = lower_air_throw.request_scripts(fighter, grab)
     built = fighter_build.build(
         clean, mkt, "cyber-smoke", description=fighter, allow_extended_effects=version >= 7,
     )
     if version >= 6 and built.report["smre"]["spear"]["unknown"]:
         raise ValueError(f"SMRE did not resolve the tether: {built.report['smre']['spear']['unknown']}")
-    if version >= 7:
-        built.report["air_throw_donor"] = air_throw.read(mkt, fighter.donor_fighter_id)
+    if grab is not None:
+        built.report["air_throw_donor"] = grab
     rom = bytearray(built.rom)
     private_end = install_run_invisibility(rom, clean, built)
     proof_harness.v01.proof_base(rom)
@@ -127,6 +131,11 @@ def build(
         built.report["ambient_smoke"] = cyber_smoke_ambient.install(
             rom, clean, mkt, private_end, legacy_pause_gate=version == 10,
             lower_px=52 if version >= 12 else 0,
+        )
+    if grab_slots and grab is not None:
+        built.report["air_grab"] = lower_air_throw.install(
+            rom, clean, built, grab, grab_slots, built.report["ambient_smoke"]["code_end"],
+            floor_datum_px=112,
         )
     crc1, crc2 = calculate_crc_6102(rom)
     proof_harness.v01.put32(rom, 0x10, crc1)
@@ -139,7 +148,7 @@ def main() -> None:
     parser.add_argument("clean", type=Path)
     parser.add_argument("mkt", type=Path)
     parser.add_argument("-o", "--output", type=Path, required=True)
-    parser.add_argument("--version", type=int, choices=(1, 6, 7, 8, 9, 10, 11, 12), default=1)
+    parser.add_argument("--version", type=int, choices=(1, 6, 7, 8, 9, 10, 11, 12, 13), default=1)
     args = parser.parse_args()
     if args.output.resolve() in {args.clean.resolve(), args.mkt.resolve()}:
         parser.error("Choose a separate output path")
@@ -150,6 +159,8 @@ def main() -> None:
     print("Generic payload", hex(len(built.payload)), "selectors", built.selectors)
     if args.version >= 6:
         print("Spear input: Back, Back + Low Punch. Ground only.")
+    if args.version >= 13:
+        print("Air grab input: press Block while both fighters are airborne and close.")
     print("Invisibility input: hold Block, Up, Up, press Run. Ground only.")
     for name, value in built.report.items():
         if name not in {"body", "commands", "payload_end"}:
