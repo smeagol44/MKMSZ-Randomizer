@@ -2,9 +2,21 @@
 
 > **Scope:** living progress page for the fixed [Fighter recompiler plan](Fighter-Recompiler-Plan). It records the current milestone, the task list and acceptance checklist agreed when each milestone starts, debt, owner decisions and baseline identities. Update it in the same PR as the work it records. The plan itself is not edited here.
 
+## Cyber Smoke Pause stack proof v18
+
+**Cause confirmed for the Wind floor corruption. Fix runtime validation pending.** The supplied `brokenwindstage.state` is Mupen64Plus state format `0x00010900` and records v17 ROM MD5 `166F8DA3AAF051B666B47D5918D30901`. State SHA-256 `4c0658a4968bb9e619de237b3f02c05aaf77b67457d7a8adb9807988e99210c4`. The capture is Wind, checkpoint 1, after resume. Live code matches the v17 stock scheduler call.
+
+The floor count word at `0x80290998` is `0x801AE688`. The original count at `0x80263248`, immediately before the still-valid floor record pointer, is `0x47` in both the decompressed stage file and the state. The player controller records the native no-floor value `0x7FBC00` at `+0x6B4`. The resident fighter body matches v17's file and the scene's floor records are still present.
+
+On Start resume, `0x800163B4` calls the native routine at `0x8003C5CC`. It saves the process stack pointer at arena cursor `+0x2008` and runs the Controller Pak check on a stack starting eight bytes below that. The capture contains the saved process SP `0x800FD740` at `0x80290EF0` and the return to `0x8003C614` at `0x80290EE0`, establishing pre-call cursor `0x8028EEE8`. That left `0x1AA8` bytes to the arena boundary `0x80290990`. The saved return address `0x80094ACC` at `0x802909BC` identifies the frame of `0x800943C4` at SP `0x80290978`. Its `sw s0, 0x20(sp)` at `0x800943F4` writes `0x801AE688` directly into the floor count. The exact cause of the earlier paused rendering symptoms is still pending a clean retest.
+
+V18 changes only ROM `0x3D1DC` from `0x24422000` to `0x24421000` plus the header CRC. With the captured cursor, it moves the saved stack slot to `0x8028FEF0` and the matching register spill to `0x8028F998`, inside the arena's free tail. Instruction evaluation confirms those addresses and that the original floor count survives that store. This is a bounded Wind proof without a general stack reservation or all-route stack-depth guarantee.
+
+Build from exact v17 with `Experimental/FighterRecompilerProofs/MKMSZR_build_cyber-smoke-pause-stack_proof_v18.py`. SHA-256 `745c9df5d28b65d6f86d300c87c6e0e1ddb9bffeb8fa7ed1e58ab8ffce24a2ea`, CRC1/CRC2 `94924624 / 73D4FB39`. Start a fresh stage to test because the supplied state already contains overwritten memory. The v17 ambient setting stays disabled for this comparison.
+
 ## Cyber Smoke Pause isolation v17
 
-**Implementation-confirmed. Manual retest pending.** The owner reported that Pause in the v16 run visibly corrupts the stage and resuming makes Smoke fall through the floor. Smoke, the enemy, and the Pause text were still visible in the supplied frame. The exact stage allocation or render write responsible has yet to be captured.
+**Negative control, Runtime-confirmed bounded (owner).** V17 reproduces v16's stage corruption and fall-through with the ambient scheduler hook bypassed. The immediate post-resume Wind capture identifies the native stack overwrite documented under v18. The owner reported that Pause in the v16 run visibly corrupts the stage and resuming makes Smoke fall through the floor. Smoke, the enemy, and the Pause text were still visible in the supplied frame. The v16 screenshot establishes the rendered symptom on that run.
 
 The stock Pause callback at `0x80016300` changes the stage event and game state before yielding. The ordinary scheduler can finish its current pass on that transition. The imported ambient hook adds processes after that native pass. Existing puffs remain in the actor list while paused and their compressed frames use the shared decode scratch when a frame requests an upload. V17 isolates that entire optional path by restoring the retail scheduler call at ROM `0x13DA4` from `0x0C06CCB5` to `0x0C00A184`. The original delay slot is zero. The spear draw hook, complete `0x4E444` fighter allocation, and stage data are byte-identical to v16. Only the scheduler word and CIC-6102 CRC fields differ.
 
