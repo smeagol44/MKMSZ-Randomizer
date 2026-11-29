@@ -22,14 +22,12 @@ V22_PAYLOAD_SHA256 = "bdff766ee9a94fd7d2c869029f9167ca89066db0497d81727a395a2737
 # launch reaction does (composition v02 crash on a Temple MONK3). Without the morph the build
 # still reproduces V22_PAYLOAD_SHA256.
 PAYLOAD_SHA256 = "9b8f6f00e04dd1889dd41550b4edf8a6801d5c8442fbdf17f1e5d89b3b51f1d6"
-# Since 2026-11-29 the long fall holds the knockdown's landed frame (owner); before: 71bf66f3...
-V22_FILE87_SHA256 = "6eb876a4ca7cd622d295f7367c53c9398df77fb7e0669e4912037bc69a66b2d0"
+V22_FILE87_SHA256 = "71bf66f35be7a6fe4c65cfddd318e30a83b892693cfe6dd0bb806ef8733a32be"
 # Reptile specials proof v23 (owner, 2026-11-26: "Acid spit works now"): the impact defaults
 # (the enemy hit, MKT's flip with the art mirrored, the spit's own height). With his earlier
 # acid settings (ACCEPTED_ACID_TUNING) the build still gives PAYLOAD_SHA256 / V22_FILE87_SHA256.
 V23_PAYLOAD_SHA256 = "0249818fe8126966d4fd49545682758b82005776f829d13c56f30cf19fbdaaea"
-# Since 2026-11-29 the long fall holds the knockdown's landed frame (owner); before: 64e6d394...
-V23_FILE87_SHA256 = "1519e01e27e3e6c5566e8c2716ea90c936d2ca7bb8abcbc66ca802a6ede5583d"
+V23_FILE87_SHA256 = "64e6d394ef95aad23ad45eb522c28d4ad3d88730919ade2b786d705cb2784bab"
 # SMRE step 1 (owner, 2026-11-27: "let's remove it and have it being pure MKT"): MKT's forceballs
 # do not turn to the opponent at the start (init_special); the accepted hand-written programs did.
 # The fighter file is unchanged; with the turn restored (ACCEPTED_FORCEBALL_TURN) the build gives

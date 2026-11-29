@@ -15,9 +15,15 @@ imported MKT fighter (user design, 2026-11-10):
   remaining frame words.
 * **Falling to death** (host secondary 8, Sub-Zero's long-fall loop; a pit fall first plays the
   knockdown, primary ``0x1E``, then selects ``0x8002FE54(1, 8)``, traced from a user save state
-  on Water): the knockdown's landed (lying) frame, the last of its landing phase, held (owner,
-  2026-11-29; the user design of 2026-11-10 held the fall-back phase's last frame, which on the
-  generic layout is a legs-up pose as he hits the ground; the frozen legacy Sektor keeps it).
+  on Water): the last frame of the knockdown's fall-back phase, held (user design).
+* **Knockdown entries** (host code, not the fighter file): the pit fall shows the ground pose by
+  re-selecting the knockdown and stepping its script from a fixed offset (``0x80036644`` and
+  ``0x800699DC``: ``+0x1C``, Sub-Zero's lying frame, the one secondary 9 points at), and three
+  other paths enter its fall-back phase at a fixed frame. The offsets assume Sub-Zero's layout
+  (six fall-back frames, the phase end, the lying frame); an imported knockdown of another length
+  left the cursor on a phase end, so the pit fall kept showing the falling pose on the ground
+  (owner report, 2026-11-29). :func:`knockdown_entries` points each at the same role in the
+  imported script: the lying frame, or the same fall-back frame (the last when it has fewer).
 * **Pick up an item** (host secondary 3, five frames; the pickup manager sets ``0x800C2558 =
   0x30C`` and player dispatch ``0x16`` at ``0x80038FB8``, and the main player process selects
   secondary 3 at ``0x80029D5C``): the first low punch from stance (host primary ``0x0F``,
@@ -267,6 +273,61 @@ def victim(data: bytearray, stock: bytes | bytearray, flipped: list[int]) -> int
     return written
 
 
+# Host code entering the knockdown script (primary 0x1E) at a fixed offset: the VA of each
+# ``addiu v0, v0, offset`` that follows ``0x8002FE54(0, 0x1E)`` and moves the script cursor
+# (player +0x6E4) before the frame step ``0x800304C0`` (Static-confirmed, clean ROM).
+KNOCKDOWN_ENTRIES = (
+    0x8003636C,  # +0x04, pit-fall entry
+    0x8004F188,  # +0x0C
+    0x80036310,  # +0x10, pit-fall entry from state 0x308
+    0x80036644,  # +0x1C, pit fall: the pose on the ground (lying), then state 0x502
+    0x800699DC,  # +0x1C, the same pose (state 0x509 path)
+)
+ADDIU_V0_V0 = 0x24420000
+VA_TO_ROM = 0x7FFFF400
+
+
+def _knockdown_roles(data: bytes | bytearray) -> tuple[int, list[int], int]:
+    """(script start, fall-back frame positions, lying-frame position) of the knockdown."""
+
+    start = _word(data, 4 * KNOCKDOWN[1])
+    lying = _word(data, TABLE1_OFFSET + 4 * LYING[1])
+    fall = [p for p in frame_positions(data, KNOCKDOWN) if p < lying]
+    if not fall or not start < lying or _word(data, lying) != phase_frames(data, KNOCKDOWN, 2)[-1]:
+        raise ValueError("secondary 9 does not point at the knockdown's lying frame")
+    return start, fall, lying
+
+
+def knockdown_entries(data: bytes | bytearray, stock: bytes | bytearray,
+                      host: bytes | bytearray) -> dict[int, tuple[int, int]]:  # fmt: skip
+    """ROM offset -> (stock word, new word) of the knockdown entries (:data:`KNOCKDOWN_ENTRIES`)
+    that fighter file ``data`` needs: each stock offset's role in the clean host file ``stock``
+    (the lying frame, or fall-back frame k), the same role in ``data`` (fall-back frame k, or the
+    last when it has fewer). ``host``: the clean ROM. Sub-Zero's layout needs none."""
+
+    s_start, s_fall, s_lying = _knockdown_roles(stock)
+    d_start, d_fall, d_lying = _knockdown_roles(data)
+    out = {}
+    for va in KNOCKDOWN_ENTRIES:
+        rom = va - VA_TO_ROM
+        word = _word(host, rom)
+        if word & 0xFFFF0000 != ADDIU_V0_V0:
+            raise ValueError(f"0x{va:08X} is not addiu v0, v0, offset")
+        target = s_start + (word & 0xFFFF)
+        if target == s_lying:
+            at = d_lying
+        elif target in s_fall:
+            at = d_fall[min(s_fall.index(target), len(d_fall) - 1)]
+        else:
+            raise ValueError(f"0x{va:08X}: stock offset 0x{word & 0xFFFF:X} is not a knockdown frame")
+        offset = at - d_start
+        if not 0 <= offset < 0x8000:
+            raise ValueError(f"0x{va:08X}: knockdown offset 0x{offset:X} out of range")
+        if ADDIU_V0_V0 | offset != word:
+            out[rom] = (word, ADDIU_V0_V0 | offset)
+    return out
+
+
 def _write(out: bytearray, positions: list[int], values: list[int]) -> None:
     if not values:
         raise ValueError("no source frames")
@@ -276,7 +337,7 @@ def _write(out: bytearray, positions: list[int], values: list[int]) -> None:
 
 def apply(data: bytes | bytearray, long_fall: bool = True, *,
           stock: bytes | bytearray | None = None, flipped: list[int] | None = None,
-          slide: bool = True, long_fall_landed: bool = True) -> bytearray:
+          slide: bool = True) -> bytearray:
     """A copy of fighter file ``data`` with the slide, death and long-fall recipes applied,
     plus pickup and the victim poses when ``stock`` (the clean host file) and ``flipped`` (the
     imported flip-pose frames) are given."""
@@ -289,11 +350,7 @@ def apply(data: bytes | bytearray, long_fall: bool = True, *,
         _write(out, positions, [frames(data, slot)[k] for slot, k in SLIDE_FRAMES])
     _write(out, frame_positions(out, DEATH), phase_frames(data, KNOCKDOWN, 2))
     if long_fall:  # False reproduces Sektor builder v59
-        # the knockdown's landed (lying) frame, the last of its landing phase (owner, 2026-11-29: on
-        # the generic layout the fall-back phase ends on a legs-up pose, shown as he hits the
-        # ground); False: the fall-back phase's last frame (the frozen legacy Sektor build, v60)
-        last = phase_frames(data, KNOCKDOWN, 2 if long_fall_landed else 1)[-1:]
-        _write(out, frame_positions(out, LONG_FALL), last)
+        _write(out, frame_positions(out, LONG_FALL), phase_frames(data, KNOCKDOWN, 1)[-1:])
     if stock is not None:
         pickup(out)
         victim(out, stock, flipped or [])

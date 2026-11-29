@@ -883,9 +883,24 @@ Player states with no MKT counterpart are built from that already-mapped set, so
 |---|---|
 | Slide / Super Slide (secondary 2) | duck frame 1, duck-turn frame 1, duck-low-kick frame 3 |
 | Death (primary `0x2A`) | the knockdown's fall-back and landing phases, lying frame held |
-| Falling to death (secondary 8) | the knockdown's landed (lying) frame, the last of its landing phase, held (owner, 2026-11-29: on the generic layout the last fall-back frame is a legs-up pose, shown as he hits the ground; the frozen legacy Sektor keeps the last fall-back frame) |
+| Falling to death (secondary 8) | the last fall-back frame, held |
+| Pit fall, pose on the ground (host code, not a slot) | the knockdown's lying frame: the host enters the knockdown at fixed offsets, which each imported build points at the same role in its own script (below) |
 
 The recipes rewrite only the frame words of the host script, keeping its tokens, operands, callback words, phase ends and loop jumps, so the host's timing and cursor positions stay stock.
+
+**Knockdown entries (2026-11-29, Static-confirmed; runtime Pending the owner).** Five host paths re-select the knockdown (`0x8002FE54(0, 0x1E)`) and move the script cursor (player `+0x6E4`) by a constant before the frame step `0x800304C0`. The constants assume Sub-Zero's layout: six fall-back frames, the phase end, then the lying frame that secondary 9 points at (`+0x1C`).
+
+| `addiu v0,v0,N` at | Stock `N` | Path | Role |
+|---|---|---|---|
+| `0x8003636C` | `0x04` | pit-fall entry | fall-back frame 2 |
+| `0x8004F188` | `0x0C` | (not traced) | fall-back frame 4 |
+| `0x80036310` | `0x10` | pit-fall entry from state `0x308` | fall-back frame 5 |
+| `0x80036644` | `0x1C` | pit fall, after the landing splash, then state `0x502` | lying frame |
+| `0x800699DC` | `0x1C` | the same pose before state `0x509` | lying frame |
+
+The pit fall (`0x80036300..0x800366AC`) plays secondary 8 until the floor, keeps that pose through the splash, then shows the lying frame through `0x80036644`. On a shorter imported knockdown the `+0x1C` cursor fell on a phase end; the frame step keeps the current image on a zero word (`0x8003054C`), so the fighter lay on the ground in the falling pose (owner report, Sektor SMRE). The 2026-11-29 attempt to hold the lying frame in secondary 8 fixed the ground pose but broke the fall (Rejected, owner).
+
+`common_moves.knockdown_entries` (applied by `fighter_build.build`) reads each stock constant's role in the clean file `0x87`, then writes the offset of the same role in the imported script: the lying frame, or the same fall-back frame (the last when it has fewer). Sub-Zero's layout needs no edit (Reptile: none). Sektor: both `+0x1C` → `+0x18`. Rayden: `+0x10` → `+0x0C`, both `+0x1C` → `+0x14`.
 
 ## Known missing generic adapter functions
 

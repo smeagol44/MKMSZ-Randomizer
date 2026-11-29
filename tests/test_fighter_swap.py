@@ -29,8 +29,9 @@ SEKTOR_BUILD_SHA256 = "e35df9c55330ff6d2ce2d19fab7c357c421e3b0884f3a4a7826ca62df
 # (2026-11-27) Sektor is built from his description (fighters/sektor.json: SMRE proofs v01-v15 with the
 # product's slots, costs, Super Slide tier, help, icons and outfit). The legacy build v62's output
 # was 0c739f81... (v61: 7fe0ed36...).
-# Since 2026-11-29 the long fall holds the knockdown's landed frame (owner); before: 36d00d33...
-SEKTOR_CLI_SHA256 = "b5c5a0f0b3c4e2a06a47ecf19c94c471478e855a050180f32a6456bdde29a370"
+# Since 2026-11-29 the host enters the knockdown at his own lying frame (the pit fall's pose on
+# the ground, common_moves.knockdown_entries); before: 36d00d33...
+SEKTOR_CLI_SHA256 = "cd620a989a461e57eac9b38f7c8c8104a09503541075f8a85eb9aaab3d2511db"
 
 
 def test_config_accepts_the_fighters_and_requires_classic_specials() -> None:
@@ -124,8 +125,7 @@ def test_cli_sektor_build_is_pinned(tmp_path: Path) -> None:
 # Spit's splash on the enemy hit, MKT's flip and mirrored art (composition v03 was 31c22f52...).
 # Since SMRE step 1 (owner, 2026-11-27): the forceballs no longer turn at the start, pure MKT
 # (with the turn: 96fbf32a...).
-# Since 2026-11-29 the long fall holds the knockdown's landed frame (owner); before: 1296f815...
-REPTILE_CLI_SHA256 = "b87cf3cdab334fed915afb7808a09d6b294d5209064478cbdbd4963a4d5eb440"
+REPTILE_CLI_SHA256 = "1296f815cfcdc5a7d01d5c2ab514739d4021b934048a034d1d52d55484a53c65"
 
 
 @needs_roms

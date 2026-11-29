@@ -941,7 +941,7 @@ def _build(clean: bytes, mkt: bytes, *, fixed_va: int | None, link_va: int) -> d
     from mkmszr.fighter_import import common_moves as _common
     # v61: + pickup (first low punch 1,2,2,3,3) and the grabbed-by-an-enemy poses.
     rom[RR:RR + 0x459E0] = _common.apply(rom[RR:RR + 0x459E0], stock=clean_f87,
-                                         flipped=BODY.flipped, long_fall_landed=False)  # frozen v60
+                                         flipped=BODY.flipped)
     # Blob and relocation table in file 0x87, after the v47 chain.
     _table = _rel.encode(_relocs)
     BLOB_OFF = (CHAIN_END + 0xF) & ~0xF

@@ -64,13 +64,9 @@ def test_slide_needs_three_frames() -> None:
         cm.apply(data)
 
 
-def test_long_fall_holds_the_landed_frame_and_keeps_its_loop() -> None:
-    """The knockdown's landed (lying) frame, the last of its landing phase (owner, 2026-11-29);
-    the frozen legacy Sektor keeps the fall-back phase's last frame."""
-
+def test_long_fall_holds_the_last_fall_back_frame_and_keeps_its_loop() -> None:
     out = cm.apply(_file())
-    assert cm.frames(out, cm.LONG_FALL) == [F + 44] * 3
-    assert cm.frames(cm.apply(_file(), long_fall_landed=False), cm.LONG_FALL) == [F + 36] * 3
+    assert cm.frames(out, cm.LONG_FALL) == [F + 36] * 3
     start, _ = cm.slot_span(out, cm.LONG_FALL)
     assert int.from_bytes(out[start + 12 : start + 16], "big") == 1
     assert int.from_bytes(out[start + 16 : start + 20], "big") == start
@@ -148,3 +144,51 @@ def test_victim_refuses_a_changed_choreography() -> None:
     data[start + 4 : start + 8] = (0x12345678).to_bytes(4, "big")
     with pytest.raises(ValueError):
         cm.victim(data, stock, [0x70000] * 5)
+
+
+def _knockdown_file(fall: int) -> bytearray:
+    """A knockdown of ``fall`` fall-back frames, its phase end, then the lying frame that
+    secondary 9 points at (Sub-Zero's layout with six)."""
+
+    data = bytearray(0x400)
+    start = 0x200
+    data[4 * 0x1E : 4 * 0x1E + 4] = start.to_bytes(4, "big")
+    words = [F + 4 * k for k in range(fall)] + [0, F + 0x100, 0]
+    for k, w in enumerate(words):
+        data[start + 4 * k : start + 4 * k + 4] = w.to_bytes(4, "big")
+    lying = start + 4 * (fall + 1)
+    data[TABLE1_OFFSET + 4 * 9 : TABLE1_OFFSET + 4 * 10] = lying.to_bytes(4, "big")
+    return data
+
+
+def _host_code() -> bytearray:
+    host = bytearray(0x6A600)
+    for va, n in zip(cm.KNOCKDOWN_ENTRIES, (0x04, 0x0C, 0x10, 0x1C, 0x1C), strict=True):
+        at = va - cm.VA_TO_ROM
+        host[at : at + 4] = (cm.ADDIU_V0_V0 | n).to_bytes(4, "big")
+    return host
+
+
+def test_knockdown_entries_follow_the_imported_layout() -> None:
+    """The host's fixed knockdown offsets (the pit fall's pose on the ground) take the same role
+    in the imported script: the lying frame, or the fall-back frame (the last when fewer)."""
+
+    stock, host = _knockdown_file(6), _host_code()
+    rom = {va: va - cm.VA_TO_ROM for va in cm.KNOCKDOWN_ENTRIES}
+    assert cm.knockdown_entries(_knockdown_file(6), stock, host) == {}
+    five = cm.knockdown_entries(_knockdown_file(5), stock, host)  # generic Sektor
+    assert five == {rom[0x80036644]: (0x2442001C, 0x24420018), rom[0x800699DC]: (0x2442001C, 0x24420018)}
+    four = cm.knockdown_entries(_knockdown_file(4), stock, host)  # Rayden
+    assert four == {
+        rom[0x80036310]: (0x24420010, 0x2442000C),
+        rom[0x80036644]: (0x2442001C, 0x24420014),
+        rom[0x800699DC]: (0x2442001C, 0x24420014),
+    }
+
+
+def test_knockdown_entries_need_the_host_instruction() -> None:
+    host = _host_code()
+    at = 0x80036644 - cm.VA_TO_ROM
+    host[at : at + 4] = bytes(4)
+    with pytest.raises(ValueError, match="not addiu"):
+        cm.knockdown_entries(_knockdown_file(5), _knockdown_file(6), host)
