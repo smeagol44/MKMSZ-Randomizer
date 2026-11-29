@@ -2,9 +2,15 @@
 
 > **Scope:** living progress page for the fixed [Fighter recompiler plan](Fighter-Recompiler-Plan). It records the current milestone, the task list and acceptance checklist agreed when each milestone starts, debt, owner decisions and baseline identities. Update it in the same PR as the work it records. The plan itself is not edited here.
 
+## Cyber Smoke proof v09
+
+**Implementation-confirmed, manual validation Pending.** The owner confirmed v08's tension and requested two presentation changes. The flight and taut sprites move down 3 source pixels relative to v08 (16 total from the original). SMRE also follows the MKT reel's body-script selection and shows the second pose of its return part during the pull. For Cyber Smoke that is the partly closed chest frame `0x29A0`. The caster's existing recovery transition still occurs on miss cleanup or the start of daze. Build with `--version 9`. SHA-256 `74caadef9d2f538ec791ce04c78aa735aaf179b1f7a6761f76fdeb2308295bb0`, CRC1/CRC2 `72D26797 / 53DCDD51`.
+
+**Body smoke, Static-confirmed.** MKT's ambient emitter and puff asset are identified. The five decoded rings use the same asset as Sektor's missile trail. It packs into 4,364 bytes with the existing host effect layout. Porting the emitter and validating stage budgets remain Pending. See [Ambient fighter smoke](Fighter-Recompiler-Components#ambient-fighter-smoke).
+
 ## Cyber Smoke proof v08
 
-**Implementation-confirmed, manual validation Pending.** The owner noticed the spear began pulling on the first hit. MKT selects its taut rope on contact and waits 30 donor ticks before giving the victim its pull callback. SMRE reads the taut descriptor and the shake and wait schedule from MKT's shared reel. The proof shows the straight rope on a successful grounded capture, plays the six small vertical shakes and holds the victim stationary for all 15 host updates (about half a second), then starts the existing pull. The rope's last taut pose remains through the pull. The vibration moves the rope sprite; the victim stays at its capture position before reeling.
+**Runtime-confirmed bounded (owner).** The owner noticed the spear began pulling on the first hit. MKT selects its taut rope on contact and waits 30 donor ticks before giving the victim its pull callback. SMRE reads the taut descriptor and the shake and wait schedule from MKT's shared reel. The proof shows the straight rope on a successful grounded capture, plays the six small vertical shakes and holds the victim stationary for all 15 host updates (about half a second), then starts the existing pull. The rope's last taut pose remains through the pull. The vibration moves the rope sprite; the victim stays at its capture position before reeling.
 
 The proof carries v07's invisibility fire and v06's paused crop. Use **Back, Back + Low Punch** on the ground. Build with `--version 8`. SHA-256 `cad66dbaf3559cc7b00853b05fb05946dad841705cd20aae28f9fb636b70822e`, CRC1/CRC2 `72D26487 / 7A7225AF`. Exact v06 and v07 ROMs still reproduce with their version flags.
 

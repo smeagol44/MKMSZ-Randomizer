@@ -1387,10 +1387,18 @@ def _tether_tension(rom: bytes, reel: int, release: reading.Call) -> dict[str, A
     dy = (down.args[0] ^ 0x80000000) - 0x80000000
     if dy == 0 or (down.args[0] + up.args[0]) & 0xFFFFFFFF or not lead.pc < down.pc < up.pc < windup.pc:
         raise ValueError("unrecognized tether shake offsets")
+    # After the shakes, the reel selects the body script and shows the first
+    # pose of its second part. The rate step after handoff shows the next pose.
+    body = [call for call in before if up.pc < call.pc < windup.pc]
+    if [call.name for call in body] != ["get_char_ani", "skip_frame", "do_next_a9_frame"]:
+        raise ValueError("unrecognized tether reel pose")
+    if any(arg is None for arg in body[0].args[:2]) or body[1].target != 0x8000D1A4:
+        raise ValueError("missing tether reel pose selection")
     return {
         "art": {"table": select.args[0], "slot": select.args[1], "part": part.args[0], "index": frame_offset // 4},
         "lead_ticks": lead.args[0], "dy_px": dy, "step_ticks": step.args[0],
         "cycles": initial.imm, "windup_ticks": windup.args[0],
+        "reel_pose": {"table": body[0].args[0], "slot": body[0].args[1], "part": 2, "offset": 1},
     }
 
 

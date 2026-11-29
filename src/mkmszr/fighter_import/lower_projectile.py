@@ -1687,8 +1687,12 @@ CONTROLLER_LIST = 0x80111EAC  # active process-list sentinel read by 0x80028510
 CONTROLLER_CAPACITY = 64  # stock pool: 64 entries of 0x720 bytes
 
 
-def emit_tether_wait(a: Assembler, pending: str, tag: str) -> None:
+def emit_tether_wait(
+    a: Assembler, pending: str, tag: str, *, reel: tuple[str, int] | None = None,
+) -> None:
     """Wait for shot cleanup or daze entry. A removed or failed child also releases the caster."""
+    if reel is not None:
+        a.move("s5", "zero")  # this cast has yet to show its reel pose
     a.label(tag)
     a.la("t0", pending)
     a.lw("t0", 0, "t0")
@@ -1706,6 +1710,20 @@ def emit_tether_wait(a: Assembler, pending: str, tag: str) -> None:
     a.lhu("t1", 0x6D8, "t1")
     a.li("t2", PROJECTILE_CLASS)
     a.bne("t1", "t2", tag + "_ready")
+    if reel is not None:
+        data, at = reel
+        a.bnez("s5", tag + "_wait")
+        a.la("t0", data + "victim")
+        a.lw("t0", 0, "t0")
+        a.beqz("t0", tag + "_wait")
+        a.la("t0", data + "tension")
+        a.lw("t0", 0, "t0")
+        a.bnez("t0", tag + "_wait")
+        host.load_controller(a)
+        host.set_cursor(a, at)
+        host.advance_animation(a)
+        a.li("s5", 1)
+        a.label(tag + "_wait")
     host.sleep_tick(a)
     a.beq("zero", "zero", tag)
     a.label(tag + "_ready")

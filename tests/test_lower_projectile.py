@@ -303,6 +303,42 @@ def test_tether_reaction_holds_while_the_rope_is_tensioned() -> None:
             assert m.regs[REG["a1"]] == (-0x88888 & 0xFFFFFFFF)
 
 
+@pytest.mark.parametrize("victim,tension", [(0, 0), (0x80202000, 1), (0x80202000, 0)])
+def test_caster_shows_reel_pose_once_after_tension(victim: int, tension: int) -> None:
+    from mips_eval import Machine
+
+    from mkmszr.fighter_import import host
+    from mkmszr.fighter_import.mips import REG
+
+    base = 0xA0100000
+    caster_ctrl, caster, child, file_base = 0x80200000, 0x80201000, 0x80203000, 0x80204000
+    a = Assembler(base, cached_calls=True)
+    lp.emit_tether_wait(a, "shot_pending", "cast", reel=("shot_", 0x100))
+    for state in ("pending", "victim", "tension"):
+        a.label("shot_" + state)
+        a.raw(0)
+    m = Machine(a.link(), base)
+    m.store(lp.CONTROLLER_LIST, child)
+    m.store(child + 0x6D8, lp.PROJECTILE_CLASS << 16)
+    m.store(host.CURRENT_CTRL, caster_ctrl)
+    m.store(caster_ctrl + host.CTRL_ACTOR, caster)
+    m.store(caster + host.ACTOR_FILE_BASE, file_base)
+    m.store(a.labels["shot_pending"], child)
+    m.store(a.labels["shot_victim"], victim)
+    m.store(a.labels["shot_tension"], tension)
+
+    stop = m.run(base)
+    if victim and tension == 0:
+        assert stop.target == host.F_ANIM_ADVANCE
+        assert m.load(caster_ctrl + host.CTRL_SCRIPT_CURSOR) == file_base + 0x100
+        assert m.regs[REG["a0"]] == caster
+        stop = m.run(stop.resume)
+    else:
+        assert m.load(caster_ctrl + host.CTRL_SCRIPT_CURSOR) == 0
+    assert stop.target == lp.F_SLEEP
+    assert m.run(stop.resume).target == lp.F_SLEEP
+
+
 def test_homing_hunt_and_direction_match_the_legacy_model() -> None:
     """The generic homing flight's steering and direction code (SMRE's constants, Sektor proof
     v14) against the runtime-confirmed legacy model (actions.robo_tracker: rocket_hunt and
@@ -415,6 +451,7 @@ def test_tether_lifts_taut_art_and_its_vibration(fighter: int, record: int, widt
     assert not result.unknown
     step = next(s for s in program["steps"] if s["op"] == "projectile")
     spec = step["tether"]["tension"]
+    assert spec["reel_pose"] == {"table": 1, "slot": 9, "part": 2, "offset": 1}
     assert lp.tension_poses(spec) == (0, *((-2, 0) * 6), 0, 0)
     file = bytearray()
     art = lp.place_art(file, mkt, fighter, step, None, 0x10000, render_dy_px=13)

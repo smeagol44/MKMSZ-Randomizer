@@ -84,7 +84,7 @@ def build(
     if hashlib.sha256(clean).hexdigest() != proof_harness.v01.CLEAN_SHA256:
         raise ValueError("Expected the clean MKMSZ USA Rev. 0 ROM")
     fighter = description.load("cyber-smoke")
-    if version in (6, 7, 8):
+    if version in (6, 7, 8, 9):
         # Select the donor command and route it to Ice Blast in the disposable proof.
         # SMRE reads the move from MKT, including the child callback and strike.
         fighter = replace(
@@ -94,7 +94,8 @@ def build(
             specials={
                 **fighter.specials,
                 "spear": {"donor_ticks": 2, "projectile": {
-                    "render_dy_px": 13, "legacy_tether_contact": version < 8,
+                    "render_dy_px": 16 if version == 9 else 13,
+                    "legacy_tether_contact": version < 8, "legacy_tether_reel_pose": version < 9,
                 }},
             },
             remove_commands=tuple(power for power in fighter.remove_commands if power != "ice_blast"),
@@ -128,7 +129,7 @@ def main() -> None:
     parser.add_argument("clean", type=Path)
     parser.add_argument("mkt", type=Path)
     parser.add_argument("-o", "--output", type=Path, required=True)
-    parser.add_argument("--version", type=int, choices=(1, 6, 7, 8), default=1)
+    parser.add_argument("--version", type=int, choices=(1, 6, 7, 8, 9), default=1)
     args = parser.parse_args()
     if args.output.resolve() in {args.clean.resolve(), args.mkt.resolve()}:
         parser.error("Choose a separate output path")

@@ -233,7 +233,7 @@ def _check_value(kind: str, value: Any, where: str, errors: list[str]) -> None:
         if isinstance(value, dict) and "tension" in value:
             tension = value["tension"]
             times = {"lead_ticks", "step_ticks", "cycles", "windup_ticks"}
-            valid = isinstance(tension, dict) and set(tension) == times | {"art", "dy_px"}
+            valid = isinstance(tension, dict) and set(tension) - {"reel_pose"} == times | {"art", "dy_px"}
             need(valid, "tension needs art, dy_px, lead_ticks, step_ticks, cycles and windup_ticks")
             if valid:
                 art = tension["art"]
@@ -241,6 +241,10 @@ def _check_value(kind: str, value: Any, where: str, errors: list[str]) -> None:
                      and all(_int(art[k]) is not None for k in art), "invalid tension descriptor")
                 need(all((_int(tension[k]) or 0) > 0 for k in times) and bool(_int(tension["dy_px"])),
                      "tension needs positive times and a nonzero y offset")
+                if "reel_pose" in tension:
+                    pose = tension["reel_pose"]
+                    need(isinstance(pose, dict) and set(pose) == {"table", "slot", "part", "offset"}
+                         and all(_int(pose[k]) is not None for k in pose), "invalid reel body pose")
     elif kind == "wrap":
         need(isinstance(value, dict) and set(value) == {"cooldown"} and _int(value["cooldown"]) is not None,
              "wrap is {cooldown}")  # fmt: skip

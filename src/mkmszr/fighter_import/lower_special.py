@@ -609,7 +609,8 @@ def emit_action(a: Assembler, label: str, steps: list[dict[str, Any]], *, cost: 
                 motions: dict[int, Motion] | None = None,
                 primary_scripts: dict[int, int] | None = None,
                 air_start: bool = False,
-                tether_pending: str | None = None) -> list[tuple[str, bytes]]:  # fmt: skip
+                tether_pending: str | None = None,
+                tether_reel: tuple[str, int] | None = None) -> list[tuple[str, bytes]]:  # fmt: skip
     """The action root for a move program (never returns). ``animations``: donor animation
     (table, slot) -> host secondary slot holding it, or ``("at", offset)`` for a body script
     without a table entry (selected by setting the cursor); ``child``: the projectile process
@@ -638,6 +639,7 @@ def emit_action(a: Assembler, label: str, steps: list[dict[str, Any]], *, cost: 
     command has no ground check), so a sink first falls on its own curve to the floor and goes
     on from the curve tick it reached (Sektor's legacy teleport, runtime-confirmed v08).
     ``tether_pending``: the projectile and victim's completion word, for a tether cast.
+    ``tether_reel``: the phase state prefix and optional body pose shown when pulling starts.
 
     Returns the strike records ``(label, 16 bytes)`` to place with :func:`emit_strike_data`.
 
@@ -1019,7 +1021,7 @@ def emit_action(a: Assembler, label: str, steps: list[dict[str, Any]], *, cost: 
                     host.load_controller(a)
                 lp.emit_spawn(a, child, after=fresh("spawned"), pending=tether_pending)
                 if tether_pending is not None:
-                    lp.emit_tether_wait(a, tether_pending, fresh("tether"))
+                    lp.emit_tether_wait(a, tether_pending, fresh("tether"), reel=tether_reel)
                     host.load_controller(a)
             elif op == "sleep":
                 sleep(int(step["ticks"]), step.get("_host_ticks"))
