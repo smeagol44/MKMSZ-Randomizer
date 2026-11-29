@@ -356,7 +356,7 @@ For donor fighter assets, the stable generation contract is:
 
 Type-5 model records can share one physical pattern dictionary while carrying independent entropy-class widths/bases. That property is central to the later Sektor packing strategy: more entropy models can reduce stream cost without duplicating the entire physical pattern table.
 
-Lossless round-trip is the default contract. Some bounded proof builds deliberately selected a smaller codebook for supplemental source poses to stay within a known runtime footprint. Those approximations are proof-specific choices, not a relaxation of the Type-5 format itself.
+Lossless round-trip is the default contract. Some bounded proof builds deliberately selected a smaller codebook for supplemental source poses to stay within a known runtime footprint. Those approximations are proof-specific choices, not a relaxation of the Type-5 format itself. **Product exception (owner, 2026-11-29):** a fighter description may opt into `body.pattern_merge` (Cyber Smoke: 60), a one-pixel, close-colour, transparency-preserving merge of rare patterns before encoding (`body_build.merge_patterns`). The encoding still round-trips exactly to the merged frames; the merge itself is the approved approximation ([v20](Fighter-Recompiler-Status#cyber-smoke-stock-size-composition-proof-v20)).
 
 ## Fighter-resource storage and packing strategy
 

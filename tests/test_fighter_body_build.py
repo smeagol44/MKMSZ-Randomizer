@@ -305,3 +305,36 @@ def test_helper_objects_are_flattened_onto_the_throw() -> None:
     assert shown == [0x17A8, 0x22EC, 0x2318, 0x2340, 0x2368, 0x2390, 0x23CC, 0x23E0, 0x241C]
     body = bb.build_body(fd.load("sektor"), clean, mkt, bb.Extras(), rom=bytearray(clean))
     assert any(line.startswith("HELPER 7 owner+helper frames flattened; palettes 0x800BC310") for line in body.log)
+
+
+
+def _frame(rows: list[bytes]) -> dict:
+    from mkmszr.fighter_import import body_build as bb
+
+    padded = b"".join(rows)
+    return {"stride": 4, "eh": len(rows), "w": 4, "h": len(rows), "padded": padded,
+            "blocks": bb.make_blocks(padded, 4, len(rows))}  # fmt: skip
+
+
+def test_pattern_merge_replaces_a_rare_pattern_one_close_pixel_away() -> None:
+    """Near-lossless merge (Cyber Smoke, owner 2026-11-29): one pixel, close colours, the same
+    transparency; far colours, transparency changes and two-pixel differences stay."""
+
+    from mkmszr.fighter_import import body_build as bb
+
+    palette = [(0, 0, 0), (100, 100, 100), (110, 100, 100), (250, 0, 0)] + [(0, 0, 0)] * 12
+    common = bytes([1, 1, 1, 1]), bytes([1, 1, 1, 1])
+    frames = {
+        "a": _frame(list(common)),
+        "b": _frame(list(common)),
+        "close": _frame([bytes([2, 1, 1, 1]), bytes([1, 1, 1, 1])]),  # 10 apart: merged
+        "far": _frame([bytes([3, 1, 1, 1]), bytes([1, 1, 1, 1])]),  # 150+ apart: kept
+        "clear": _frame([bytes([0, 1, 1, 1]), bytes([1, 1, 1, 1])]),  # transparency: kept
+        "two": _frame([bytes([2, 2, 1, 1]), bytes([1, 1, 1, 1])]),  # two pixels: kept
+    }
+    out, report = bb.merge_patterns(frames, palette, 60)
+    assert out["close"]["padded"] == bytes([1] * 8) and out["close"]["blocks"] == [bytes([1] * 8)]
+    for key in ("a", "b", "far", "clear", "two"):
+        assert out[key] is frames[key]
+    assert report == {"merged": 1, "patterns": 4, "pixels_changed": 1}
+    assert bb.merge_patterns(frames, palette, 60) == (out, report)  # deterministic

@@ -38,6 +38,8 @@ def build(
     if hashlib.sha256(clean).hexdigest() != proof_harness.v01.CLEAN_SHA256:
         raise ValueError("Expected the clean MKMSZ USA Rev. 0 ROM")
     fighter = description.load("cyber-smoke")
+    # The move proofs v01-v14 predate the product pattern merge (2026-11-29): build as accepted.
+    fighter = replace(fighter, body=replace(fighter.body, pattern_merge=0))
     if version not in (1, 6, 7, 8, 9, 10, 11, 12, 13, 14):
         raise ValueError("Unknown Cyber Smoke proof version")
     specials, smre, host_commands = dict(fighter.specials), dict(fighter.smre), dict(fighter.commands)

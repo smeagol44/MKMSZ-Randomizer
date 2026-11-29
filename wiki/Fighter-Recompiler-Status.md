@@ -2,6 +2,16 @@
 
 > **Scope:** living progress page for the fixed [Fighter recompiler plan](Fighter-Recompiler-Plan). It records the current milestone, the task list and acceptance checklist agreed when each milestone starts, debt, owner decisions and baseline identities. Update it in the same PR as the work it records. The plan itself is not edited here.
 
+## Cyber Smoke stock-size composition proof v20
+
+**Owner decision (2026-11-29):** the near-lossless pattern merge at colour distance 60 ("I can barely tell the difference"). Smoke's description sets `body.pattern_merge: 60`; `body_build.merge_patterns` runs before Type-5 encoding. Other fighters are unchanged (Sektor, Reptile and Rayden builds are byte-identical).
+
+- **Merge (static, this build):** 7,753 patterns merged (34,984 → 27,591 after frame alignment), 27,776 pixels changed by one ramp step; transparency unchanged. The emitted streams decode exactly to the merged frames (the build's own decode check).
+- **Placement:** the ambient puffs (type 4, `0x790` bytes) now go into the body tail's free span before falling back to appending (`fighter_extensions.link`); the move code blob (`0x3664`) and its 80-entry relocation table also fit there.
+- **Result:** file `0x87` is `0x459E0`, exactly the stock size and within the product budget (`body_build.PRODUCT_END`). No v17–v19 diagnostic is carried: the Pause stack is stock (`0x8003C5DC` = `24422000`), the rich Inventory renderer and the ambient puff scheduler are connected.
+- **Build:** the CLI with `--fighter cyber-smoke --seed SMOKE-COMPOSITION-1 --edition-name SMOKE --debug-all-keys` and the supported MKT donor. `MKMSZR_cyber-smoke-stock-size_composition_proof_v20.z64`, SHA-256 `e624b3da5790f04c1db52576cbdbb332b9acb0ac95997f848ea76bcb28607306`, CRC1/CRC2 `949B75CC / 79F6F542`.
+- **Runtime: Pending the owner.** Gates: Wind from a fresh stage (Pause/resume several times, Inventory open/close, both box-switch routes), Fortress load and gameplay with Inventory, Prison past the first door with Inventory; a quick look at his animations for the merge.
+
 ## Cyber Smoke product memory budget (2026-11-29)
 
 **Diagnosis, Static-confirmed (independent review of PR #222/#223, clean ROM + Wiki measurements; no emulator run).** The v15–v19 Wind and Fortress failures share one cause: Smoke's resident fighter file `0x87` is `0x4E444`, `0x8A64` (35,428) bytes over stock `0x459E0`, and the full randomizer leaves far less stage-arena headroom than the clean-ROM harness that set the old `0x4E544` limit.
@@ -30,7 +40,7 @@
 - **No taller or shorter blocks.** The native decoder (`0x80065E00`) reads `rows_per_block`, but its pattern writes (`0x80066200`, `0x80066308`) and transparent-run fill (`0x80066010`) are fixed at two rows of four pixels, so the block stays 2×4.
 - **Type 5 does not help the flames.** At 5 bits per pixel the estimate is about 39.7 KB, larger than their type-4 size. An optimal type-4 parse saves 916 bytes.
 - **Puffs.** Stored raw; type-4 or type-5 storage would save about 2.4 KB.
-- **Near-lossless pattern merge (owner decision Pending).** Merging a rare pattern into one that differs in one pixel, never changing transparency, and only between close palette colours: up to distance 35 (closest greys) 3,751 patterns (15 KB, 13,588 pixels changed); up to 60 (one ramp step) 7,693 patterns (30 KB, 35,024 of 1,036,136 pixels, 3.4%). Re-encoded with the real encoder (table and streams), the body shrinks by 17,580 bytes (≤35), 25,784 (≤45) and 36,608 (≤60); ≤60 alone covers the `0x8A64` overage.
+- **Near-lossless pattern merge (owner chose distance 60, see v20).** Merging a rare pattern into one that differs in one pixel, never changing transparency, and only between close palette colours: up to distance 35 (closest greys) 3,751 patterns (15 KB, 13,588 pixels changed); up to 60 (one ramp step) 7,693 patterns (30 KB, 35,024 of 1,036,136 pixels, 3.4%). Re-encoded with the real encoder (table and streams), the body shrinks by 17,580 bytes (≤35), 25,784 (≤45) and 36,608 (≤60); ≤60 alone covers the `0x8A64` overage.
 
 ## Cyber Smoke Inventory isolation proof v19
 

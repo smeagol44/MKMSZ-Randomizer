@@ -223,16 +223,38 @@ def test_cli_randomizer_off_is_a_vanilla_game_with_the_fighter(tmp_path: Path) -
 
 
 @needs_roms
-def test_cyber_smoke_is_refused_over_the_product_budget(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """His v16 file 0x87 (0x4E444) is 0x8A64 over stock; the stage arena is unchecked, so the
-    product refuses fighter files above the stock size (2026-11-29; the v16 composition was
-    d4dff835...). Until he fits, the build stops with the budget error."""
+def test_cyber_smoke_cli_composition(tmp_path: Path) -> None:
+    """Composition proof v20 (2026-11-29): the near-lossless pattern merge (body.pattern_merge 60,
+    owner) and the puffs in the body tail bring his file 0x87 to the stock size, the product
+    budget (v16 was 0x4E444, d4dff835...)."""
+
+    from mkmszr.fighter_import import body_build, power_help
+    from mkmszr.patches.power_order import POWER_NAMES
 
     output = tmp_path / "smoke.z64"
-    with pytest.raises(SystemExit):
-        main([
-            CLEAN, str(output), "--mkt-rom", DONOR, "--seed", "SMOKE-COMPOSITION-1",
-            "--edition-name", "SMOKE", "--fighter", "cyber-smoke", "--debug-all-keys",
-        ])
-    assert "exceeds the product budget 0x459E0 by 0x8A64" in capsys.readouterr().err
-    assert not output.exists()
+    assert main([
+        CLEAN, str(output), "--mkt-rom", DONOR, "--seed", "SMOKE-COMPOSITION-1",
+        "--edition-name", "SMOKE", "--fighter", "cyber-smoke", "--debug-all-keys",
+    ]) == 0
+    rom = output.read_bytes()
+    assert hashlib.sha256(rom).hexdigest() == "e624b3da5790f04c1db52576cbdbb332b9acb0ac95997f848ea76bcb28607306"
+    start = fs._be32(rom, body_build.FILE_TABLE_87)
+    end = fs._be32(rom, body_build.FILE_TABLE_87 + 4)
+    assert end - start <= body_build.PRODUCT_END
+    help_text = dict(zip(POWER_NAMES, power_help.read_help(rom), strict=True))
+    assert help_text["ice-blast"][0] == ("SPEAR",)
+    assert help_text["directional-ice"][0] == ("TELEPORT UPPERCUT",)
+    assert help_text["freeze-on-contact"][0] == ("INVISIBILITY",)
+
+
+@needs_roms
+def test_product_refuses_a_fighter_file_over_its_budget(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The stage arena is unchecked: production() refuses a fighter file over the product
+    budget (the stock size; 2026-11-29)."""
+
+    from mkmszr.fighter_import import body_build
+    from mkmszr.fighter_import import fighter_build as fb
+
+    monkeypatch.setattr(body_build, "PRODUCT_END", body_build.FILE87_SIZE - 4)
+    with pytest.raises(fb.BuildError, match="exceeds the product budget"):
+        fb.production(Path(CLEAN).read_bytes(), Path(DONOR).read_bytes(), "reptile")

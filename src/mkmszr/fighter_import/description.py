@@ -57,6 +57,10 @@ Body fields:
   reduction is milestone 1 work).
 * ``body.compact_type5`` (optional): align frames to share more Type-5 patterns in the
   randomizer composition. A transparent border is paired with an equal anchor adjustment.
+* ``body.pattern_merge`` (optional, 1..255): near-lossless Type-5 recompression. A pattern
+  used by fewer frames is replaced by one that differs in one pixel, whose colours are at most
+  this RGB distance apart; transparency never changes (``body_build.merge_patterns``; Cyber
+  Smoke: 60, one ramp step, owner 2026-11-29).
 * ``body.common_animations``: the generic recipes in ``common_moves`` to apply.
 * ``body.layout`` (optional): explicit layout choices that replace the computed layout,
   used to keep an accepted fighter byte-identical (Sektor). ``slots`` gives, per body slot,
@@ -173,6 +177,7 @@ class Body:
     reverse_scripts: frozenset[int] = frozenset()  # secondary_scripts keys played backwards
     branch_scripts: frozenset[int] = frozenset()  # resolve fighter-ID branches in these scripts
     compact_type5: bool = False
+    pattern_merge: int = 0  # max RGB distance of a one-pixel pattern merge (0: off)
 
 
 @dataclass(frozen=True)
@@ -268,6 +273,9 @@ def validate(data: Any) -> FighterDescription:
     compact_type5 = body_d.get("compact_type5", False)
     if type(compact_type5) is not bool:
         errors.append("body.compact_type5: expected a boolean")
+    pattern_merge = body_d.get("pattern_merge", 0)
+    if type(pattern_merge) is not int or not 0 <= pattern_merge <= 255:
+        errors.append("body.pattern_merge: expected an integer 0..255")
     colour_d = _get(body_d, "colour", dict, "body", errors) or {}
     depth = _int(colour_d.get("depth"), "body.colour.depth", errors)
     index_map = palette = None
@@ -497,7 +505,8 @@ def validate(data: Any) -> FighterDescription:
     return FighterDescription(
         id=fid, display_name=display, title=title, donor_fighter_id=donor_id, donor_name=donor_name,
         body=Body(tuple(slots), run_slot, run_rate, Colour(depth, method, index_map, palette), tuple(anims), layout, sources, phase_slots, secondary, new_scripts, script_sounds,
-                  frozenset(loop_scripts), frozenset(reverse_scripts), compact_type5=compact_type5),
+                  frozenset(loop_scripts), frozenset(reverse_scripts), compact_type5=compact_type5,
+                  pattern_merge=pattern_merge),
         legacy=tuple(legacy), commands=dict(commands), remove_commands=tuple(remove), smre=smre,
         icons=icons, help=help_text, costs=costs, specials=specials, outfit=outfit, tiers=dict(tiers),
         air_throw_floor_px=air_throw_floor_px, ambient_smoke_offset_px=ambient_smoke_offset_px,

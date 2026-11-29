@@ -462,6 +462,74 @@ class Donor:
 ZERO_BITS, ZERO_BASES = (2, 2, 3), (0, 4, 8)
 
 
+def merge_patterns(frames: dict, palette: list[tuple[int, int, int]], max_distance: int) -> tuple[dict, dict]:
+    """Near-lossless Type-5 recompression (owner, 2026-11-29: Cyber Smoke at 60).
+
+    Rarest first, a pattern is replaced by a live pattern that differs in exactly one pixel,
+    whose two colours are at most ``max_distance`` apart in RGB and are both opaque or both
+    transparent; the closest, then the most used, then the lowest bytes wins (deterministic).
+    Returns the frames with their blocks and pixels rewritten, and a report."""
+
+    def dist2(a: int, b: int) -> int:  # squared RGB distance
+        return sum((x - y) ** 2 for x, y in zip(palette[a], palette[b], strict=True))
+
+    limit2 = max_distance * max_distance
+
+    use: Counter = Counter()
+    for fr in frames.values():
+        use.update(b for b in fr["blocks"] if b != ZERO_BLOCK)
+    near: dict = {}
+    for p in use:
+        for i in range(8):
+            near.setdefault((i, p[:i] + p[i + 1 :]), set()).add(p)
+    alive, repl = set(use), {}
+    for p in sorted(use, key=lambda p: (use[p], p)):
+        if p not in alive:
+            continue
+        best = None
+        for i in range(8):
+            for q in near[(i, p[:i] + p[i + 1 :])]:
+                if q == p or q not in alive or (p[i] == 0) != (q[i] == 0):
+                    continue
+                d = dist2(p[i], q[i])
+                if d <= limit2:
+                    key = (d, -use[q], q)
+                    if best is None or key < best[0]:
+                        best = (key, q)
+        if best is None:
+            continue
+        q = best[1]
+        alive.discard(p)
+        repl[p] = q
+        use[q] += use[p]
+        for i in range(8):
+            near[(i, p[:i] + p[i + 1 :])].discard(p)
+
+    def final(b: bytes) -> bytes:
+        while b in repl:
+            b = repl[b]
+        return b
+
+    out, changed = {}, 0
+    for key, fr in frames.items():
+        blocks = [final(b) for b in fr["blocks"]]
+        if blocks == fr["blocks"]:
+            out[key] = fr
+            continue
+        stride, padded = fr["stride"], bytearray(fr["padded"])
+        bw = stride // 4
+        for bi, (old, new) in enumerate(zip(fr["blocks"], blocks, strict=True)):
+            if old == new:
+                continue
+            by, bx = divmod(bi, bw)
+            for r in range(2):
+                at = (by * 2 + r) * stride + bx * 4
+                padded[at : at + 4] = new[r * 4 : r * 4 + 4]
+            changed += sum(x != y for x, y in zip(old, new, strict=True))
+        out[key] = {**fr, "blocks": blocks, "padded": bytes(padded)}
+    return out, {"merged": len(repl), "patterns": len(use) - len(repl), "pixels_changed": changed}
+
+
 def split_even(seq, n):
     total = len(seq)
     return [seq[(i * total) // n : ((i + 1) * total) // n] for i in range(n) if (i * total) // n < ((i + 1) * total) // n]
@@ -1529,6 +1597,13 @@ def build_body(description: FighterDescription, clean: bytes, mkt: bytes, extras
     order = list(range(len(groups) - 1, n_old + n_run - 1, -1)) + list(range(n_old, n_old + n_run)) + list(range(n_old))
     if compact:
         frame_cache = align_type5_frames(frame_cache)
+    merge_report = None
+    if body_d.pattern_merge:
+        from .power_icons import bgr555_to_rgb
+
+        rgb = [bgr555_to_rgb(int.from_bytes(palette[2 * i : 2 * i + 2], "big")) for i in range(16)]
+        frame_cache, merge_report = merge_patterns(frame_cache, rgb, body_d.pattern_merge)
+        log.append(f"PATTERN MERGE <= {body_d.pattern_merge}: {merge_report}")
     enc = encode(frame_cache, groups, order)
 
     file87 = bytearray(clean_file)
@@ -1740,6 +1815,7 @@ def build_body(description: FighterDescription, clean: bytes, mkt: bytes, extras
         "file_end": new_end, "file_budget": SAFE_END, "chain_start": chain_start,
         "chain_free": TYPE_END - chain_start,
         "packed_scripts": [s for s, c in slot_cfg.items() if c["mode"] == "packed"],
+        "pattern_merge": merge_report,
     }  # fmt: skip
     for k in all_keys:
         dec, mid, w, h = decode_type5(file87, shape_map[k], len(groups))

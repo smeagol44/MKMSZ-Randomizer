@@ -48,14 +48,22 @@ def link(
     start = SCRATCH_ROM + offset
     entry = built.link_va + offset
     a = Assembler(entry, cached_calls=True)
-    file87 = built.file87
+    file87 = bytearray(built.file87)
     if fighter.ambient_smoke_offset_px is not None:
         art, ticks = cyber_smoke_ambient.art_from_donor(mkt)
         art = replace(art, compressed=True)
-        placed = effects.layout(art, body_build.align4(len(file87)))
-        if placed.end >= body_build.SAFE_END:
-            raise ValueError("Ambient effect exceeds the tested fighter art budget")
-        file87 += bytes(placed.offset - len(file87)) + placed.data
+        # The body tail's free span first (the product budget is the stock file size,
+        # 2026-11-29), else appended as before.
+        from .fighter_build import _free_from
+
+        placed = effects.layout(art, _free_from(file87, built.report["chain_start"]))
+        if placed.end <= body_build.TYPE_END and set(file87[placed.offset : placed.end]) == {0xFF}:
+            file87[placed.offset : placed.end] = placed.data
+        else:
+            placed = effects.layout(art, body_build.align4(len(file87)))
+            if placed.end >= body_build.SAFE_END:
+                raise ValueError("Ambient effect exceeds the tested fighter art budget")
+            file87 += bytes(placed.offset - len(file87)) + placed.data
         cyber_smoke_ambient.emit(a, lower_px=fighter.ambient_smoke_offset_px, call_scheduler=False)
         cyber_smoke_ambient.emit_puffs(a, art, placed, ticks)
         site = cyber_smoke_ambient.SCHEDULER_SITE - VA_TO_ROM
@@ -72,7 +80,7 @@ def link(
         if end > limit or rom[start:end] != clean[start:end]:
             raise ValueError("Fighter extension exceeds or overlaps the payload")
         rom[start:end] = blob
-    return replace(built, rom=bytes(rom), payload=bytes(rom[SCRATCH_ROM:end]), file87=file87)
+    return replace(built, rom=bytes(rom), payload=bytes(rom[SCRATCH_ROM:end]), file87=bytes(file87))
 
 
 def emit_tether_gate(a: Assembler, slot: str) -> None:
