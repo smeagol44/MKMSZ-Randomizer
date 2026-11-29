@@ -42,7 +42,14 @@ TYPE_END = 0x41684
 PALETTE_OFF = 0x4584C
 FILE_TABLE_87 = 0xA5664  # file 0x87's (start, end) entry in the file table
 SCRIPT_REF_START = 0x1B0
-SAFE_END = 0x4E544  # v49 budget: the largest file the runtime-confirmed placement allowed
+# The largest file the Sektor proof placement ran with (v49, clean ROM + stage select). Not a
+# product budget: the randomizer's own heap use (HUD, rich Inventory, generated resources) leaves
+# far less arena than the proof harness (Memory-and-Allocation-Map, 2026-11-29).
+SAFE_END = 0x4E544
+# The product budget: the stock size, the only file 0x87 size proven in the full randomizer
+# (Sektor, Reptile). The stage arena is an unchecked bump allocator, so growth over stock comes
+# straight out of each stage's headroom (Fortress: 0x3C48 sampled with stock Sub-Zero).
+PRODUCT_END = FILE87_SIZE
 RUN_RATE_ROM = 0x2F7A0  # ordinary Run setup: addiu a0, zero, 2
 RUN_RATE_STOCK = 0x24040002
 PUSH_TARGET, RUN_TARGET = 0x1B0, 0xEE8

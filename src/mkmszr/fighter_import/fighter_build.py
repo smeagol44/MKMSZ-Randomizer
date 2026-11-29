@@ -1024,6 +1024,14 @@ class Production:
     manifest: dict[str, Any]
 
 
+# Product fighter-file budgets (file 0x87 bytes, resident in every stage's arena). Default: the
+# stock size (body_build.PRODUCT_END). Rayden shipped at his current size before the product
+# budget was known (0x3FE4 over stock, 0x39C past the Fortress headroom sampled with stock
+# Sub-Zero): frozen there, so he cannot grow, until a full-randomizer Fortress and Pause check
+# (Pending the owner) or a smaller build.
+PRODUCT_FILE_BUDGET = {"rayden": 0x499C4}
+
+
 def production(clean: bytes, mkt: bytes, name: str, *, fixed_va: int = FIXED_VA) -> Production:
     """The fighter in production placement (Sektor builds v48-v50, generic):
 
@@ -1097,6 +1105,12 @@ def production(clean: bytes, mkt: bytes, name: str, *, fixed_va: int = FIXED_VA)
         raise BuildError(f"payload blob (0x{n:X} + table 0x{len(table):X}) does not fit the fighter file")
     file87[blob_off:table_off] = base.payload
     file87[table_off:blob_end] = table
+    budget = PRODUCT_FILE_BUDGET.get(name, body_build.PRODUCT_END)
+    if len(file87) > budget:
+        raise BuildError(
+            f"fighter file 0x{len(file87):X} exceeds the product budget 0x{budget:X} by "
+            f"0x{len(file87) - budget:X} (the stage arena is unchecked; see Memory-and-Allocation-Map)"
+        )
 
     # Fixed part: the table pointer words, then the loader wrapper, relocator, trampolines, refs.
     a = Assembler(fixed_va, cached_calls=True)

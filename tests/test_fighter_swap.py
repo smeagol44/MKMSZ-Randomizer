@@ -223,21 +223,16 @@ def test_cli_randomizer_off_is_a_vanilla_game_with_the_fighter(tmp_path: Path) -
 
 
 @needs_roms
-def test_cyber_smoke_cli_composition(tmp_path: Path) -> None:
-    from mkmszr.fighter_import import body_build, power_help
-    from mkmszr.patches.power_order import POWER_NAMES
+def test_cyber_smoke_is_refused_over_the_product_budget(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """His v16 file 0x87 (0x4E444) is 0x8A64 over stock; the stage arena is unchecked, so the
+    product refuses fighter files above the stock size (2026-11-29; the v16 composition was
+    d4dff835...). Until he fits, the build stops with the budget error."""
 
     output = tmp_path / "smoke.z64"
-    assert main([
-        CLEAN, str(output), "--mkt-rom", DONOR, "--seed", "SMOKE-COMPOSITION-1",
-        "--edition-name", "SMOKE", "--fighter", "cyber-smoke", "--debug-all-keys",
-    ]) == 0
-    rom = output.read_bytes()
-    assert hashlib.sha256(rom).hexdigest() == "d4dff835cef231c4af13dec9aaebfa6534afa8a9b17607e1e984925b93d298d4"
-    start = fs._be32(rom, body_build.FILE_TABLE_87)
-    end = fs._be32(rom, body_build.FILE_TABLE_87 + 4)
-    assert end - start == 0x4E444 < body_build.SAFE_END
-    help_text = dict(zip(POWER_NAMES, power_help.read_help(rom), strict=True))
-    assert help_text["ice-blast"][0] == ("SPEAR",)
-    assert help_text["directional-ice"][0] == ("TELEPORT UPPERCUT",)
-    assert help_text["freeze-on-contact"][0] == ("INVISIBILITY",)
+    with pytest.raises(SystemExit):
+        main([
+            CLEAN, str(output), "--mkt-rom", DONOR, "--seed", "SMOKE-COMPOSITION-1",
+            "--edition-name", "SMOKE", "--fighter", "cyber-smoke", "--debug-all-keys",
+        ])
+    assert "exceeds the product budget 0x459E0 by 0x8A64" in capsys.readouterr().err
+    assert not output.exists()

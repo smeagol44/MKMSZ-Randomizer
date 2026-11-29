@@ -2,6 +2,36 @@
 
 > **Scope:** living progress page for the fixed [Fighter recompiler plan](Fighter-Recompiler-Plan). It records the current milestone, the task list and acceptance checklist agreed when each milestone starts, debt, owner decisions and baseline identities. Update it in the same PR as the work it records. The plan itself is not edited here.
 
+## Cyber Smoke product memory budget (2026-11-29)
+
+**Diagnosis, Static-confirmed (independent review of PR #222/#223, clean ROM + Wiki measurements; no emulator run).** The v15–v19 Wind and Fortress failures share one cause: Smoke's resident fighter file `0x87` is `0x4E444`, `0x8A64` (35,428) bytes over stock `0x459E0`, and the full randomizer leaves far less stage-arena headroom than the clean-ROM harness that set the old `0x4E544` limit.
+
+- **The stage arena is unchecked.** File `0x87` and stage resources come from the native bump arena (cursor `0x80111ECC`, limit `0x80290990`); nothing refuses an allocation past the limit.
+- **Fortress.** The production composition with stock Sub-Zero sampled a Fortress high-water of `0x8028CD48`, `0x3C48` (15,432) bytes below the limit ([measurement](Production-Rich-Inventory-Music-Static-Investigation)). Smoke's extra `0x8A64` exceeds it by about `0x4E1C`: the load-time hang matches Sektor's size controls v45/v48, where padding alone hung Fortress on the Mission Objective screen.
+- **Wind.** The Pause/resume Controller Pak path `0x8003C5CC` takes the arena cursor (`0x80066410`), adds `0x2000` and runs on that borrowed stack without consulting the free-space helper `0x80066420` (Static-confirmed, clean ROM). In the v17 capture only `0x1AA8` bytes were free, so the stack crossed the limit and its spill overwrote the floor count (`0x80290998`). With the stock file the tail would hold `0xA50C`.
+- **Why the guard missed it.** `body_build.SAFE_END = 0x4E544` came from Sektor proofs v49/v50, which ran on the clean ROM with a stage select. The randomizer adds its own arena users (HUD data `0x1200` per stage, rich Inventory `0x1200` on first open, generated stage resources). The only file size proven in the product is the stock size: Sektor and Reptile ship at exactly `0x459E0`.
+- **V18 and v19 treat symptoms.** V18 halves the Pause stack to `0x1000`, so a deeper Pak call would now write into live arena data below the cursor. V19 disconnects the rich Inventory renderer, but Fortress still overflows at load. Neither is a product fix.
+- **Rayden is at risk too.** His product file is `0x499C4`, `0x3FE4` over stock and `0x39C` past the Fortress headroom sampled with stock Sub-Zero. A full-randomizer Fortress and Pause check is Pending the owner.
+
+**Product guard (Implementation-confirmed).** `fighter_build.production` now refuses a fighter file larger than `body_build.PRODUCT_END` (the stock size). Rayden is held at his current size (`PRODUCT_FILE_BUDGET`), so he cannot grow, pending that check. `SAFE_END` stays for proof harness builds only.
+
+**Where Smoke's bytes go (static, this branch).**
+
+| Part | Bytes |
+|---|---|
+| Body: 164 frames, 56 models, 34,984 patterns | table `0x23964` + streams `0x15954` (fills the stock area; `0x58C4` left for move art) |
+| Invisibility flames (MKT fx 30, 9 frames, 32 colours, type 4) | 36,556 in total; about `0x4C64` of it appended past the stock size |
+| Move code blob + relocation table | `0x3520` + table, appended |
+| Ambient puffs (5 frames, raw) | 4,068 + code |
+
+**Recompression measurements (static).**
+
+- **Lossless body recompression is near its ceiling.** 31,148 of the 34,984 patterns (89%, about 125 KB) are used by one frame only; no two frames are identical; regrouping the models (8 to 64 groups) is never smaller than the current 56. The stock encoder benchmark is within 1.1%.
+- **No taller or shorter blocks.** The native decoder (`0x80065E00`) reads `rows_per_block`, but its pattern writes (`0x80066200`, `0x80066308`) and transparent-run fill (`0x80066010`) are fixed at two rows of four pixels, so the block stays 2×4.
+- **Type 5 does not help the flames.** At 5 bits per pixel the estimate is about 39.7 KB, larger than their type-4 size. An optimal type-4 parse saves 916 bytes.
+- **Puffs.** Stored raw; type-4 or type-5 storage would save about 2.4 KB.
+- **Near-lossless pattern merge (owner decision Pending).** Merging a rare pattern into one that differs in one pixel, never changing transparency, and only between close palette colours: up to distance 35 (closest greys) 3,751 patterns (15 KB, 13,588 pixels changed); up to 60 (one ramp step) 7,693 patterns (30 KB, 35,024 of 1,036,136 pixels, 3.4%). Re-encoded with the real encoder (table and streams), the body shrinks by 17,580 bytes (≤35), 25,784 (≤45) and 36,608 (≤60); ≤60 alone covers the `0x8A64` overage.
+
 ## Cyber Smoke Inventory isolation proof v19
 
 **V18 runtime report, bounded (owner).** Opening Inventory hangs. The owner also observed corrupted scenery on the route that switches boxes from gameplay before opening Inventory. The supplied image shows the corruption. The exact transition that first corrupts the v18 run is Pending.
