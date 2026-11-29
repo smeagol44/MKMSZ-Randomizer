@@ -63,12 +63,12 @@ const fighterCanvas = document.querySelector("#fighterCanvas");
 const fighterStageStatus = document.querySelector("#fighterStageStatus");
 const fighterHover = document.querySelector("#fighterHover");
 
-const FIGHTER_LABELS = { "sub-zero": "Sub-Zero", sektor: "Sektor", reptile: "Reptile", rayden: "Rayden" };
+const FIGHTER_LABELS = { "sub-zero": "Sub-Zero", sektor: "Sektor", reptile: "Reptile", rayden: "Rayden", "cyber-smoke": "Cyber Smoke" };
 // Fighters with an outfit recolour; the others keep their own colours (outfit locked to Vanilla).
 const OUTFIT_FIGHTERS = ["sub-zero", "sektor", "reptile", "rayden"];
 // Title character default per fighter; the field follows the fighter unless the user typed
 // their own name (still editable either way).
-const FIGHTER_TITLES = { "sub-zero": "SUB-ZERO", sektor: "SEKTOR", reptile: "REPTILE", rayden: "RAYDEN" };
+const FIGHTER_TITLES = { "sub-zero": "SUB-ZERO", sektor: "SEKTOR", reptile: "REPTILE", rayden: "RAYDEN", "cyber-smoke": "SMOKE" };
 const FIGHTER_HINT_DEFAULT =
   "Validate the MKT donor ROM to import a fighter from Mortal Kombat Trilogy.";
 
@@ -600,7 +600,7 @@ function describeCell(index) {
   if (!cell) return "\u00a0";
   if (cell.hidden) return "? \u2014 hidden fighter";
   if (cell.fighter) {
-    return cell.name + (cell.fighter === selectedFighter ? " \u2014 selected" : " \u2014 click to select");
+    return (FIGHTER_LABELS[cell.fighter] ?? cell.name) + (cell.fighter === selectedFighter ? " \u2014 selected" : " \u2014 click to select");
   }
   return cell.name + " \u2014 not importable yet";
 }

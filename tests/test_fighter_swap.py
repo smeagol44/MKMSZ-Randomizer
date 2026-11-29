@@ -36,6 +36,7 @@ def test_config_accepts_the_fighters_and_requires_classic_specials() -> None:
     assert RandomizerConfig().fighter == "sub-zero"
     assert RandomizerConfig(fighter="sektor").fighter == "sektor"
     assert RandomizerConfig(fighter="reptile").fighter == "reptile"
+    assert RandomizerConfig(fighter="cyber-smoke").fighter == "cyber-smoke"
     assert RandomizerConfig(fighter="reptile", outfit=OutfitConfig(mode="red")).fighter == "reptile"
     assert RandomizerConfig(fighter="rayden", outfit=OutfitConfig(mode="green")).fighter == "rayden"
     assert RandomizerConfig(fighter="sektor", outfit=OutfitConfig(mode="red")).fighter == "sektor"
@@ -53,6 +54,7 @@ def test_cli_fighter_option() -> None:
     assert parser.parse_args(["in.z64", "out.z64", "--fighter", "sektor"]).fighter == "sektor"
     assert parser.parse_args(["in.z64", "out.z64", "--fighter", "reptile"]).fighter == "reptile"
     assert parser.parse_args(["in.z64", "out.z64", "--fighter", "rayden"]).fighter == "rayden"
+    assert parser.parse_args(["in.z64", "out.z64", "--fighter", "cyber-smoke"]).fighter == "cyber-smoke"
     with pytest.raises(SystemExit):
         parser.parse_args(["in.z64", "out.z64", "--fighter", "kano"])
     with pytest.raises(SystemExit):
@@ -176,3 +178,20 @@ def test_cli_rayden_build_places_his_blob_and_samples(tmp_path: Path) -> None:
     vanilla, red = rom[start:end], build("red")[start:end]
     changed = {(i - PALETTE_OFFSET) // 2 for i in range(len(vanilla)) if vanilla[i] != red[i]}
     assert changed == {2, 3, 4}  # his blue tunic only
+
+@needs_roms
+def test_cyber_smoke_cli_composition(tmp_path: Path) -> None:
+    from mkmszr.fighter_import import power_help
+    from mkmszr.patches.power_order import POWER_NAMES
+
+    output = tmp_path / "smoke.z64"
+    assert main([
+        CLEAN, str(output), "--mkt-rom", DONOR, "--seed", "SMOKE-COMPOSITION-1",
+        "--edition-name", "SMOKE", "--fighter", "cyber-smoke", "--debug-all-keys",
+    ]) == 0
+    rom = output.read_bytes()
+    assert hashlib.sha256(rom).hexdigest() == "10a03f3cdf81fa4ac340f1baec942af97908e88a5a313b1c2e98a64f082e2de5"
+    help_text = dict(zip(POWER_NAMES, power_help.read_help(rom), strict=True))
+    assert help_text["ice-blast"][0] == ("SPEAR",)
+    assert help_text["directional-ice"][0] == ("TELEPORT UPPERCUT",)
+    assert help_text["freeze-on-contact"][0] == ("INVISIBILITY",)

@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import dataclasses
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any
 
 from . import (
@@ -1033,14 +1034,22 @@ def production(clean: bytes, mkt: bytes, name: str, *, fixed_va: int = FIXED_VA)
     """
 
     from ..patches.rainbow_palette import EXPECTED_RAW_LOADER_JAL, LOAD_JAL_SITES
-    from . import relocate
+    from . import cyber_smoke_ambient as ambient
+    from . import fighter_extensions, lower_air_throw, relocate
 
-    probe = build(clean, mkt, name)
+    d, air_move, air_slots = fighter_extensions.request_scripts(mkt, fd.load(name))
+
+    def link(delta: int, indirect: dict[str, int] | None = None) -> Built:
+        made = build(clean, mkt, name, link_va=LINK_VA + delta, indirect=indirect,
+                     description=d, allow_extended_effects=True)
+        return fighter_extensions.link(clean, mkt, d, made, air_move, air_slots)
+
+    probe = link(0)
     buttons = sorted(probe.moved_tables)
     fixed_k1 = fixed_va | 0x20000000
     slots = {b: fixed_k1 + 4 * k for k, b in enumerate(buttons)}
-    links = {dlt: build(clean, mkt, name, link_va=LINK_VA + dlt, indirect=slots) for dlt in (0, *LINK_DELTAS)}
-    base = links[0]
+    base = link(0, indirect=slots) if slots else probe
+    links = {dlt: link(dlt, indirect=slots) for dlt in LINK_DELTAS}
     n = len(base.payload)
     relocs = relocate.find(base.payload, links[LINK_DELTAS[0]].payload, LINK_DELTAS[0])
     for dlt in LINK_DELTAS:
@@ -1074,11 +1083,11 @@ def production(clean: bytes, mkt: bytes, name: str, *, fixed_va: int = FIXED_VA)
     table = relocate.encode(relocs)
     blob_off = _free_from(file87, base.report["chain_start"])
     if blob_off + n + len(table) > body_build.TYPE_END:
-        # The body tail is taken (Rayden: his move art): append the blob to the file, inside the
-        # file-size budget the runtime-confirmed placement allowed (body_build.SAFE_END).
+        # Move art takes the body tail. Append the blob within the applicable file budget.
         blob_off = (len(file87) + 0xF) & ~0xF
         file87 += b"\xff" * (blob_off + n + len(table) - len(file87))
-        if len(file87) >= body_build.SAFE_END:
+        limit = fighter_extensions.COMPOSITION_PROOF_LIMITS.get(name, body_build.SAFE_END)
+        if len(file87) >= limit:
             raise BuildError(f"payload blob (0x{n:X} + table 0x{len(table):X}) does not fit the fighter file budget")
     table_off = blob_off + n
     blob_end = table_off + len(table)
@@ -1091,15 +1100,20 @@ def production(clean: bytes, mkt: bytes, name: str, *, fixed_va: int = FIXED_VA)
     a = Assembler(fixed_va, cached_calls=True)
     for _ in buttons:
         a.raw(0)
+    gates = {}
+    if (rope := jal_sites.get(lp.TETHER_DRAW_SITE - VA_TO_ROM)) is not None:
+        gates[rope] = fighter_extensions.emit_tether_gate
+    if (puffs := jal_sites.get(ambient.SCHEDULER_SITE - VA_TO_ROM)) is not None:
+        gates[puffs] = partial(ambient.emit_scheduler_gate, file_offset=blob_off + puffs)
     tramp = relocate.emit_fixed(a, RAW_LOADER, FILE_87, LINK_VA, blob_off, table_off, refs,
-                                sorted(set(jal_sites.values())))  # fmt: skip
+                                sorted(set(jal_sites.values())), gates)  # fmt: skip
     fixed = a.link()
     if (fixed_va & ~0x20000000) + len(fixed) > POOL_END:
         raise BuildError(f"fixed loader (0x{len(fixed):X} bytes) does not fit the pool tail")
     load_wrapper = a.labels["rel_load"] & ~0x20000000
 
     # 32 MiB image: the fighter's changes, placed as in production.
-    image = bytearray(base.rom) + b"\xff" * (OUTPUT_SIZE - len(base.rom))
+    image = bytearray(base.rom[:len(clean)]) + b"\xff" * (OUTPUT_SIZE - len(clean))
     image[scratch[0] : scratch[1]] = clean[scratch[0] : scratch[1]]
     stock87 = (body_build.FILE87_ROM, body_build.FILE87_ROM + body_build.FILE87_SIZE)
     image[stock87[0] : stock87[1]] = clean[stock87[0] : stock87[1]]
@@ -1113,8 +1127,12 @@ def production(clean: bytes, mkt: bytes, name: str, *, fixed_va: int = FIXED_VA)
     image[f87_rom : f87_rom + len(file87)] = file87
     image[samples_rom : samples_rom + len(samples)] = samples
     entry = FILE_TABLE_ROM + FILE_87 * 12
-    if (int.from_bytes(image[entry : entry + 4], "big"), int.from_bytes(image[entry + 4 : entry + 8], "big")) != stock87:
-        raise BuildError("file 0x87 entry is not stock")
+    intermediate87 = (body_build.be32(image, entry), body_build.be32(image, entry + 4))
+    extended87 = "extended_effects" in base.report and intermediate87 == (
+        f87_rom, f87_rom + base.report["extended_effects"][-1][-1],
+    )
+    if intermediate87 != stock87 and not extended87:
+        raise BuildError("file 0x87 entry does not match the intermediate build")
     _put32(image, entry, f87_rom)
     _put32(image, entry + 4, f87_rom + len(file87))
     shift = samples_rom - s0
@@ -1130,6 +1148,12 @@ def production(clean: bytes, mkt: bytes, name: str, *, fixed_va: int = FIXED_VA)
             _put32(image, dfn, o + shift)
     for site in LOAD_JAL_SITES:
         _guarded(image, site, EXPECTED_RAW_LOADER_JAL, 0x0C000000 | ((load_wrapper >> 2) & 0x03FFFFFF))
+    # Player-only dispatch slots start at their retail handlers. The file loader
+    # enables the imported handlers after processing their runtime relocations.
+    for callback in (commands.RUN_PRESS_CALLBACK, lower_air_throw.BLOCK_PRESS_SLOT):
+        if any(ref.address == callback for ref in refs):
+            off = callback - VA_TO_ROM
+            image[off : off + 4] = clean[off : off + 4]
     for off, boff in jal_sites.items():
         _put32(image, off, 0x0C000000 | (((a.labels[tramp[boff]] & ~0x20000000) >> 2) & 0x03FFFFFF))
     manifest = {
@@ -1138,6 +1162,6 @@ def production(clean: bytes, mkt: bytes, name: str, *, fixed_va: int = FIXED_VA)
         "refs": [[r.address, r.offset, r.kseg0] for r in refs], "jal_sites": {hex(o): b for o, b in jal_sites.items()},
         "file87_rom": f87_rom, "file87_size": len(file87), "samples_rom": samples_rom,
         "samples_end": samples_rom + len(samples), "tail": TAIL, "slack": body_build.TYPE_END - blob_end,
-        "derived": sorted(tier_edits(clean, fd.load(name).tiers)),
+        "derived": sorted(tier_edits(clean, d.tiers)),
     }  # fmt: skip
     return Production(bytes(image), fixed, manifest)

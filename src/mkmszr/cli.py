@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from .config import OUTFIT_FIGHTERS, OutfitConfig, RandomizerConfig
+from .config import FIGHTERS, OUTFIT_FIGHTERS, OutfitConfig, RandomizerConfig
 from .donors import extract_temple_intro_audio_assets, extract_toasty_assets
 from .errors import MKMSZRError
 from .patcher import patch_file
@@ -39,9 +39,9 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--fighter",
-        choices=("sub-zero", "sektor", "reptile", "rayden"),
+        choices=FIGHTERS,
         default="sub-zero",
-        help="player fighter; sektor, reptile and rayden are imported from the MKT donor (requires "
+        help="player fighter; imported fighters use the MKT donor (requires "
         "--mkt-rom)",
     )
     parser.add_argument("--outfit", choices=modes, default="vanilla")

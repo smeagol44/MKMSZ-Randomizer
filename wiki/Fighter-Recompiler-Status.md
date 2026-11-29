@@ -2,9 +2,17 @@
 
 > **Scope:** living progress page for the fixed [Fighter recompiler plan](Fighter-Recompiler-Plan). It records the current milestone, the task list and acceptance checklist agreed when each milestone starts, debt, owner decisions and baseline identities. Update it in the same PR as the work it records. The plan itself is not edited here.
 
+## Cyber Smoke randomizer composition v15
+
+**Implementation-confirmed. Manual runtime validation pending.** The draft WebApp offers Cyber Smoke in the visible MKT portrait at column 5, row 2 (donor fighter 14) and sets the default title to `SMOKE`. He uses Classic Specials and the donor outfit. Native Power Ups show the donor-based Spear, Teleport Uppercut and Invisibility icons and move help at the accepted Ice Blast, Directional Ice and Freeze on Contact slots. Slide and Super Slide get Smoke poses, and Polar Blast keeps its stock tile. Block air grab remains an innate action without an unlock slot.
+
+The v14 moves share the standard relocatable file-0x87 path in v15. The Run-with-Block command and airborne Block dispatch are published during each fighter-file load. The fixed scheduler trampoline runs the native scheduler before checking active stage state and confirming the relocated target against the current fighter file. Ambient admission stays capped at three processes. The effect's five indexed textures round-trip through the host type-4 codec. The rope draw trampoline replays the stock mask and calls the relocated override for a flagged tether.
+
+Reproduce with `--fighter cyber-smoke --seed SMOKE-COMPOSITION-1 --edition-name SMOKE --debug-all-keys` and the supported MKT donor. SHA-256 `10a03f3cdf81fa4ac340f1baec942af97908e88a5a313b1c2e98a64f082e2de5`, CRC1/CRC2 `949AB644 / 26B6E596`. The exact draft composition needs a boot, stage entry/re-entry, Power Ups and gameplay check. The fighter file is `0x4F7B4` bytes, `0x1270` above the previously runtime-bounded `0x4E544` footprint. This size applies only to the disposable composition candidate. See the [allocation map](Memory-and-Allocation-Map).
+
 ## Cyber Smoke proof v14
 
-**Implementation-confirmed, manual validation Pending.** The v13 tester accepted the grounded-grab victim animation and the caster animation after the opening. V14 resolves Smoke's fighter-ID branch in the MKT opening script. Two correct poses replace four fallback frames, removing four gameplay updates from the opening. A successful release drives the victim outward and down into the floor check using MKT's final paired displacement, then plays the native knockdown impact cue at contact before damage and bounce. See [air throws](Fighter-Recompiler-Components#air-throws).
+**Runtime-confirmed bounded (owner, 2026-11-29).** The v13 tester accepted the grounded-grab victim animation and the caster animation after the opening. V14 resolves Smoke's fighter-ID branch in the MKT opening script. Two correct poses replace four fallback frames, removing four gameplay updates from the opening. A successful release drives the victim outward and down into the floor check using MKT's final paired displacement, then plays the native knockdown impact cue at contact before damage and bounce. See [air throws](Fighter-Recompiler-Components#air-throws).
 
 Build with `--version 14`. SHA-256 `a51cf612279896d667194a35b965b2b4e374447feace403ac80dd4b9289db3ce`, CRC1/CRC2 `72EED46F / 74E73926`. Both v13 and v14 rebuild byte for byte. Check the first pose, the visible downward throw and the impact cue.
 

@@ -71,11 +71,11 @@
   },
   "commands": {
     "teleport_uppercut": "directional_ice_down",
-    "invisibility": "freeze_on_contact"
+    "invisibility": "freeze_on_contact",
+    "spear": "ice_blast"
   },
   "remove_commands": [
     "directional_ice_up",
-    "ice_blast",
     "ice_clone",
     "spine_rip"
   ],
@@ -87,17 +87,206 @@
     "invisibility": {
       "face": false,
       "donor_ticks": 2,
-      "skip": ["effect"],
+      "trigger": "run_with_block",
+      "effects": {
+        "30": {
+          "animation": "0x800CC77C",
+          "dictionary": "0x800CCA88",
+          "dy_px": "0x71",
+          "ticks_per_frame": 2,
+          "reserve": 4
+        }
+      },
       "stealth": {
         "period": 6,
         "drain": 1
       }
+    },
+    "spear": {
+      "donor_ticks": 2,
+      "projectile": {"render_dy_px": 16}
     }
   },
   "smre": {
-    "teleport_uppercut": "0x800ABE70"
+    "teleport_uppercut": "0x800ABE70",
+    "spear": "0x800ABFB8"
   },
   "costs": {
     "invisibility": "0x40"
+  },
+  "air_throw_floor_px": 112,
+  "ambient_smoke_offset_px": 52,
+  "help": {
+    "ice-blast": [
+      [
+        "SPEAR"
+      ],
+      [
+        "BACK, BACK,",
+        "LOW PUNCH."
+      ],
+      [
+        "PULLS AN ENEMY IN",
+        "AND LEAVES THEM",
+        "DAZED."
+      ]
+    ],
+    "slide": "stock",
+    "directional-ice": [
+      [
+        "TELEPORT UPPERCUT"
+      ],
+      [
+        "FORWARD, FORWARD,",
+        "LOW KICK."
+      ],
+      [
+        "EMERGES BEHIND",
+        "THE ENEMY WITH",
+        "AN UPPERCUT."
+      ]
+    ],
+    "air-ice-blast": "empty",
+    "ice-clone": "empty",
+    "ice-shatter": "empty",
+    "super-slide": "stock",
+    "freeze-on-contact": [
+      [
+        "INVISIBILITY"
+      ],
+      [
+        "HOLD BLOCK. TAP",
+        "UP, UP, THEN RUN."
+      ],
+      [
+        "ENEMIES LOSE",
+        "TRACK OF SMOKE.",
+        "DRAINS ICE WHILE",
+        "ACTIVE."
+      ]
+    ],
+    "polar-blast": "stock"
+  },
+  "icons": {
+    "palette": "0x800BC3E4",
+    "background": [
+      "0xB0B5D9",
+      "0x161428"
+    ],
+    "slots": {
+      "ice-blast": {
+        "layers": [
+          {
+            "anim": {
+              "table": 1,
+              "slot": 9,
+              "frame": 1,
+              "part": 1
+            }
+          },
+          {
+            "anim": {
+              "table": 1,
+              "slot": 9,
+              "frame": 0,
+              "part": 4
+            },
+            "palette": "0x800BC46C",
+            "dx": -160,
+            "dy": 46
+          }
+        ],
+        "crop": [
+          -22,
+          -1,
+          112
+        ]
+      },
+      "slide": {
+        "layers": [
+          {
+            "anim": {
+              "table": 0,
+              "slot": 10,
+              "frame": 2
+            }
+          }
+        ],
+        "crop": [
+          -23,
+          44,
+          111
+        ]
+      },
+      "directional-ice": {
+        "layers": [
+          {
+            "anim": {
+              "table": 1,
+              "slot": 3,
+              "frame": 1
+            },
+            "ghosts": {
+              "count": 1,
+              "dx": -12
+            }
+          }
+        ],
+        "crop": [
+          -39,
+          -9,
+          90
+        ]
+      },
+      "air-ice-blast": "empty",
+      "ice-clone": "empty",
+      "ice-shatter": "empty",
+      "super-slide": {
+        "layers": [
+          {
+            "anim": {
+              "table": 0,
+              "slot": 10,
+              "frame": 2
+            },
+            "ghosts": {
+              "count": 2,
+              "dx": -13
+            }
+          }
+        ],
+        "crop": [
+          -48,
+          36,
+          139
+        ]
+      },
+      "freeze-on-contact": {
+        "layers": [
+          {
+            "fx": {
+              "animation": "0x800CC77C",
+              "dictionary": "0x800CCA88",
+              "frame": 3
+            },
+            "dy": 113
+          },
+          {
+            "anim": {
+              "table": 0,
+              "slot": 0,
+              "frame": 0
+            },
+            "shade": 0.35
+          }
+        ],
+        "crop": [
+          -50,
+          -14,
+          132
+        ]
+      },
+      "polar-blast": "stock"
+    }
   }
 }

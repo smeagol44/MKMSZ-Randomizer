@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from mips_eval import Machine
 
+from mkmszr.fighter_import import cyber_smoke_ambient as ambient
 from mkmszr.fighter_import import effects, host, lower_projectile, sound
 from mkmszr.fighter_import.mips import REG, Assembler
 
@@ -36,7 +37,6 @@ def _module(name: str):
 def test_ambient_puff_admission(
     live: int, state: int, stage_event: int, stealth: bool, active_player: bool, expected: int
 ) -> None:
-    ambient = _module("cyber_smoke_ambient")
     base = 0xA0100000
     a = Assembler(base, cached_calls=True)
     ambient.emit(a)
@@ -76,6 +76,34 @@ def test_ambient_puff_admission(
         stop = m.run(m.regs[REG["ra"]])
     assert (stop.kind, stop.target) == ("return", 0x800131AC)
     assert m.load(host.CURRENT_CTRL) == 0
+
+
+@pytest.mark.parametrize(("state", "event", "live_file", "relocated", "jumps"), [
+    (0, 2, 0x80300000, 0xA034C180, True),
+    (1, 2, 0x80300000, 0xA034C180, True),
+    (3, 2, 0x80300000, 0xA034C180, False),
+    (0, 7, 0x80300000, 0xA034C180, False),
+    (0, 2, 0x80301000, 0xA034C180, False),
+    (0, 2, 0x80300000, 0, False),
+])
+def test_fixed_puff_gate_runs_scheduler_and_checks_current_file(state, event, live_file, relocated, jumps):
+    base = 0xA01B30F0
+    a = Assembler(base, cached_calls=True)
+    ambient.emit_scheduler_gate(a, "slot", 0x4C180)
+    a.label("slot")
+    a.raw(relocated)
+    m = Machine(a.link(), base)
+    m.store(lower_projectile.GAME_STATE, state << 16)
+    m.store(ambient.STAGE_EVENT_STATE, event << 16)
+    actor = 0x80200000
+    m.store(lower_projectile.PLAYER_ACTOR, actor)
+    m.store(actor + host.ACTOR_FILE_BASE, live_file)
+    m.regs[REG["ra"]], m.regs[REG["sp"]] = 0x800131AC, 0x80205000
+    stop = m.run(base)
+    assert stop.target == ambient.SCHEDULER
+    # A scheduler iteration can change the stage event or arena before the gate runs.
+    stop = m.run(stop.resume)
+    assert stop.target == (relocated if jumps else 0x800131AC)
 
 
 @pytest.mark.skipif(not (CLEAN and MKT), reason="needs host and donor ROMs")

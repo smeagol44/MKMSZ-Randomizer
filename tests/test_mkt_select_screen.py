@@ -20,7 +20,7 @@ from mkmszr.errors import RomValidationError
 # box, P1 marker, preview, text) and the RDP dither on the two hidden cells.
 # Sektor, Reptile and Rayden selectable (Sektor and Reptile only: 180ac626...); the Sektor-only
 # render (before Reptile) is SEKTOR_ONLY_SHA256.
-RENDER_SHA256 = "9dd2680673ea9c2a798208e4206f9c63f7b062c42f9ee277385ee6432a296aad"
+RENDER_SHA256 = "069bbc07844ecd5f8845b9e664b66781ff09cf85fb3fe9228d3f8a844e90da7c"
 SEKTOR_ONLY_SHA256 = "5fe3d772359dc9e440f85a4f125f8ec91768e5a16983fd11bf6e571d3e6def17"
 ALL_COLOUR_SHA256 = "29cdb34b4694ecc15470aa938c2634b246152431f7f11bec7162debd67f0b3d1"
 
@@ -42,7 +42,7 @@ def test_rgba5551_and_gray() -> None:
 
 
 def test_importable_ids_must_name_their_fighter() -> None:
-    assert css.IMPORTABLE == {7: "sektor", 19: "reptile", 24: "rayden"}
+    assert css.IMPORTABLE == {7: "sektor", 14: "cyber-smoke", 19: "reptile", 24: "rayden"}
 
 
 def test_render_requires_the_supported_donor() -> None:
@@ -65,8 +65,11 @@ def test_grid_layout_and_selectable_cells() -> None:
     } | {(c, 4) for c in range(1, 5)}
     selectable = [c for c in cells if c["fighter"]]
     assert [(c["name"], c["column"], c["row"], c["x"], c["y"]) for c in selectable] == [
-        ("RAYDEN", 4, 0, 195, 14), ("REPTILE", 4, 1, 195, 59), ("SEKTOR", 0, 2, 59, 104)
+        ("RAYDEN", 4, 0, 195, 14), ("REPTILE", 4, 1, 195, 59), ("SEKTOR", 0, 2, 59, 104),
+        ("SMOKE", 5, 2, 229, 104),
     ]
+    assert next(c for c in cells if c["fighter_id"] == 22)["fighter"] is None
+    assert next(c for c in cells if c["fighter_id"] == 14)["fighter"] == "cyber-smoke"
     # Names follow MKT's fighter ids (table 0x800A6000 starts with KANO); the top row
     # was checked against the user's view of the window.
     assert [c["name"] for c in cells if c["row"] == 0] == [

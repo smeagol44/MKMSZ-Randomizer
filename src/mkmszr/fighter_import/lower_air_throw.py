@@ -452,25 +452,33 @@ def _emit_actions(
             a.raw(ticks)
 
 
-def install(
-    rom: bytearray, clean: bytes, built: fighter_build.Built, move: air_throw.AirThrow,
-    slots: tuple[int, ...], payload_end: int, *, floor_datum_px: int, legacy_release: bool = False,
-) -> dict[str, int]:
-    """Install on the prototype Block press slot after linking the shared donor-driven action."""
+def emit(
+    a: Assembler, clean: bytes, built: fighter_build.Built, move: air_throw.AirThrow,
+    slots: tuple[int, ...], *, floor_datum_px: int, legacy_release: bool = False,
+) -> None:
+    """Lower the paired action once the translated body scripts have file offsets."""
     scripts = built.report["body_scripts"]
     rates = (move.solo_animation[2], move.paired_rate) if move.solo_animation else (move.paired_rate,)
     phases = tuple(_phase(built.file87, *scripts[slot], rate) for slot, rate in zip(slots, rates, strict=True))
     roots = _victim_roots(clean)
-    offset = (payload_end - fighter_build.SCRATCH_ROM + 15) & ~15
-    at = fighter_build.SCRATCH_ROM + offset
-    entry = fighter_build.LINK_VA + offset
-    a = Assembler(entry, cached_calls=True)
     _emit_press(a)
     _emit_picker(a, move, roots, floor_datum_px)
     _emit_actions(a, move, phases, legacy_release=legacy_release)
     a.label("air_victim_roots")
     for root in roots:
         a.raw(root)
+
+
+def install(
+    rom: bytearray, clean: bytes, built: fighter_build.Built, move: air_throw.AirThrow,
+    slots: tuple[int, ...], payload_end: int, *, floor_datum_px: int, legacy_release: bool = False,
+) -> dict[str, int]:
+    """Install on the prototype Block press slot after linking the shared donor-driven action."""
+    offset = (payload_end - fighter_build.SCRATCH_ROM + 15) & ~15
+    at = fighter_build.SCRATCH_ROM + offset
+    entry = built.link_va + offset
+    a = Assembler(entry, cached_calls=True)
+    emit(a, clean, built, move, slots, floor_datum_px=floor_datum_px, legacy_release=legacy_release)
     blob = a.link()
     end = at + len(blob)
     if end > fighter_build.SCRATCH_ROM + fighter_build.PAYLOAD_LIMIT or rom[at:end] != clean[at:end]:
