@@ -309,7 +309,8 @@ class _Pool:
 
 def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
           indirect: dict[str, int] | None = None,
-          description: fd.FighterDescription | None = None) -> Built:
+          description: fd.FighterDescription | None = None,
+          allow_extended_effects: bool = False) -> Built:
     validate_mkt_n64_rev2(mkt)
     d = description if description is not None else fd.load(name)
     if d.id != name:
@@ -396,6 +397,7 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
     fighter_sounds: dict[int, int] = dict([script_sound]) if script_sound else {}
     footsteps: dict[str, tuple[int, ...]] = {}
     effect_art: dict[int, tuple[effects.EffectArt, effects.EffectLayout, dict[str, Any]]] = {}
+    extended_effects: list[tuple[int, effects.EffectArt, dict[str, Any]]] = []
     fx_info: dict[tuple[str, str], mkt_effects.MktEffect] = {}  # (move, "trail" | "impact")
     fx_places: dict[str, list[tuple[int, int]]] = {}  # move -> its trail's offset per homing direction
     projectile_events: dict[int, int] = {}  # projectile sounds hosted so far: fighter sound -> event
@@ -508,6 +510,9 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
         for fx, spec in tune.get("effects", {}).items():
             art_fx = effects.mkt_animation_art(mkt, _int(spec["animation"]), _int(spec["dictionary"]))
             placed = effects.layout(art_fx, _free_from(file87, body.chain_start))
+            if placed.end > body_build.TYPE_END and allow_extended_effects:
+                extended_effects.append((int(fx), art_fx, spec))
+                continue
             if placed.end > body_build.TYPE_END or set(file87[placed.offset : placed.end]) != {0xFF}:
                 raise BuildError(f"{move}: effect {fx} art does not fit the fighter file")
             file87[placed.offset : placed.end] = placed.data
@@ -569,7 +574,28 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
             motions.update(made)
     if len(file87) != body_build.FILE87_SIZE:
         raise BuildError("the fighter file changed size")
-    rom[body_build.FILE87_ROM : body_build.FILE87_ROM + len(file87)] = file87
+    for fx, art_fx, spec in extended_effects:
+        start = _free_from(file87, body.chain_start)
+        prefix, placed = effects.layout_split(art_fx, start, body_build.TYPE_END, len(file87))
+        if placed.end >= body_build.SAFE_END:
+            raise BuildError(f"effect {fx} would exceed the fighter file budget")
+        if any(b != 0xFF for b in file87[start:start + len(prefix)]):
+            raise BuildError(f"effect {fx} would overwrite fighter data")
+        file87[start:start + len(prefix)] = prefix
+        file87 += placed.data
+        effect_art[fx] = (art_fx, placed, spec)
+        report.setdefault("extended_effects", []).append((fx, start, len(prefix), placed.offset, placed.end))
+    if extended_effects:
+        start, limit = TAIL
+        end = start + len(file87)
+        if len(rom) != 0x01000000 or end > limit:
+            raise BuildError("extended fighter file would exceed its ROM reservation")
+        rom += b"\xff" * (OUTPUT_SIZE - len(rom))
+        _guarded(rom, body_build.FILE_TABLE_87, body_build.FILE87_ROM, start)
+        _guarded(rom, body_build.FILE_TABLE_87 + 4, body_build.FILE87_ROM + body_build.FILE87_SIZE, end)
+        rom[start:end] = file87
+    else:
+        rom[body_build.FILE87_ROM : body_build.FILE87_ROM + len(file87)] = file87
 
     # ---- payload ---------------------------------------------------------------------------
     # Ice costs: the description's (owner decisions), else none for a movement ability (owner

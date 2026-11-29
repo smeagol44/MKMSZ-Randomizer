@@ -87,6 +87,7 @@
     "invisibility": {
       "face": false,
       "donor_ticks": 2,
+      "skip": ["effect"],
       "stealth": {
         "period": 6,
         "drain": 1

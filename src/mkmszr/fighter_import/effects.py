@@ -413,6 +413,27 @@ def layout(art: EffectArt, offset: int) -> EffectLayout:
     return EffectLayout(blob + bytes(4), offset, palette, script)
 
 
+def layout_split(
+    art: EffectArt, start: int, limit: int, append_at: int,
+) -> tuple[bytes, EffectLayout]:
+    """Fill an existing range with whole frames, then place the rest and script at the end."""
+    prefix = bytearray()
+    shapes: list[int] = []
+    for frame in art.frames:
+        at = start + len(prefix)
+        chunk, (shape,) = layout_shapes([frame], at, art.compressed)
+        if at + len(chunk) > limit:
+            break
+        prefix.extend(chunk)
+        shapes.append(shape)
+    record = art.palette_record()
+    suffix_start = append_at + len(record)
+    suffix, trailing_shapes = layout_shapes(art.frames[len(shapes):], suffix_start, art.compressed)
+    script = suffix_start + len(suffix)
+    frames = b"".join(at.to_bytes(4, "big") for at in (*shapes, *trailing_shapes))
+    return bytes(prefix), EffectLayout(record + suffix + frames + bytes(4), append_at, append_at + 4, script)
+
+
 def layout_shapes(
     frames: tuple[EffectFrame, ...] | list[EffectFrame], offset: int, compressed: bool = False
 ) -> tuple[bytes, list[int]]:

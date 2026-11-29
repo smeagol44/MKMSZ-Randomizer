@@ -2,9 +2,17 @@
 
 > **Scope:** living progress page for the fixed [Fighter recompiler plan](Fighter-Recompiler-Plan). It records the current milestone, the task list and acceptance checklist agreed when each milestone starts, debt, owner decisions and baseline identities. Update it in the same PR as the work it records. The plan itself is not edited here.
 
+## Cyber Smoke proof v07
+
+**Implementation-confirmed, manual validation Pending.** Hold **Block**, tap **Up, Up**, then press **Run** on the ground. Smoke now spawns the same fire as Reptile. His MKT cast calls effect `0x1E` at `0x80074CD8`. The proof uses the existing Reptile asset recipe with all nine frames, the original converted palette, two host updates per frame, and the same foot offset `0x71`. The v06 spear and stealth timer carry forward. SHA-256 `aca09764a67baaf072418d9a5641d10a687abdc0fc659d56a2842fb57425a4bc`, CRC1/CRC2 `72D264C5 / 670BE9BA`.
+
+The effect's frames fit across the unused type-5 tail after the existing move art and a short append to file `0x87`. The complete file is `0x4A368` bytes at ROM `[0x01820000, 0x0186A368)`. This uses the existing extended-ROM fighter region and stays below the `0x4E544` tested footprint. The proof builder uses `--version 7`.
+
+**Air throw donor reading, Static-confirmed.** SMRE resolves the Block event through the donor roster table and follows the capture, paired phase and release, with Smoke and Kano as two distinct inputs. The MKMSZ proof still needs an airborne-only capture for its chosen enemy and a paired victim animation plus native landing/KO handoff. See [Air throws](Fighter-Recompiler-Components#air-throws).
+
 ## Cyber Smoke proof v06
 
-**Implementation-confirmed, manual validation Pending.** The owner reported that the rope could extend behind Smoke when pausing in mid-flight on some stages. Sektor v11's spawn snapshot is already enabled for the spear. The tether has an additional draw value, the crop length at actor `+0x104`. The last active scheduler pass can advance that value before Pause, while the renderer keeps the previous `+0x38` positions. The stale-position/fresh-length mismatch is static-confirmed. Its contribution to the full overhang in the screenshot and the dependence on stage remain Pending.
+**Runtime-confirmed bounded (owner: “rope is good now”).** The owner reported that the rope could extend behind Smoke when pausing in mid-flight on some stages. Sektor v11's spawn snapshot is already enabled for the spear. The tether has an additional draw value, the crop length at actor `+0x104`. The last active scheduler pass can advance that value before Pause, while the renderer keeps the previous `+0x38` positions. The stale-position/fresh-length mismatch is static-confirmed. The stage dependence remains Pending.
 
 SMRE's tether lowerer now makes the paused draw use the forward span between the frozen tip and owner positions. The guarded proof hook at `0x800188C8` affects only the tracked player tether in native Pause state 3. Active flight and reel still use live coordinates. V06 uses **Back, Back + Low Punch** on the ground and retains v05's launch and recovery. SHA-256 `35a738640e5c8d1d75b4f8c743dcc22a2545d841fe6264ec863394cec005f7a7`, CRC1/CRC2 `0CA1F525 / 47EFBB19`.
 

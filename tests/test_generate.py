@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from mkmszr.fighter_import import air_throw
 from mkmszr.fighter_import import decompile as dc
 from mkmszr.fighter_import import generate as gen
 
@@ -32,6 +33,24 @@ def accepted(fighter: str, move: str) -> list[dict]:
 
 def changed(diff: list[str]) -> list[str]:
     return [line for line in diff[2:] if line[:1] in "+-"]
+
+
+@needs_mkt
+def test_lift_block_press_air_throws_through_the_shared_dispatch(mkt: bytes) -> None:
+    smoke = air_throw.read(mkt, 14)
+    kano = air_throw.read(mkt, 0)
+    assert (smoke.handler, smoke.body, smoke.release) == (0x8004D104, 0x800403CC, 0x80041600)
+    assert (smoke.caster_height_min, smoke.victim_height_min) == (136, 156)
+    assert (smoke.reach_x_exclusive, smoke.reach_y_exclusive) == (71, 75)
+    assert smoke.caster_animation == (1, 6) and smoke.victim_animation == (0, 0x45)
+    assert smoke.solo_animation == (0, 0x23, 4)
+    assert (smoke.paired_rate, smoke.wait_before_pair, smoke.wait_after_release) == (3, 3, 10)
+    assert smoke.damage == 32 and smoke.caster_drop == (0, 0x14666, 0x6CCC)
+    assert smoke.victim_motion == ((0x26666, -0x51999, 0x6CCC),)
+    assert (kano.reach_x_exclusive, kano.reach_y_exclusive, kano.damage) == (65, 69, 16)
+    assert kano.solo_animation == () and len(kano.victim_motion) == 2
+    with pytest.raises(ValueError, match="expected one call"):
+        air_throw.read(mkt, 7)  # Sektor's Block handler has no air-throw transfer
 
 
 @needs_mkt

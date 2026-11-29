@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "src"))
 
 from mkmszr.checksum import calculate_crc_6102
-from mkmszr.fighter_import import commands, description, fighter_build
+from mkmszr.fighter_import import air_throw, commands, description, fighter_build
 from mkmszr.fighter_import.mips import Assembler
 
 SPEC = importlib.util.spec_from_file_location(
@@ -84,7 +84,7 @@ def build(
     if hashlib.sha256(clean).hexdigest() != proof_harness.v01.CLEAN_SHA256:
         raise ValueError("Expected the clean MKMSZ USA Rev. 0 ROM")
     fighter = description.load("cyber-smoke")
-    if version == 6:
+    if version in (6, 7):
         # Select the donor command and route it to Ice Blast in the disposable proof.
         # SMRE reads the move from MKT, including the child callback and strike.
         fighter = replace(
@@ -99,9 +99,18 @@ def build(
         )
     elif version != 1:
         raise ValueError("Unknown Cyber Smoke proof version")
-    built = fighter_build.build(clean, mkt, "cyber-smoke", description=fighter)
-    if version == 6 and built.report["smre"]["spear"]["unknown"]:
+    invisibility = fighter.specials["invisibility"]
+    if version == 7:
+        fire = description.load("reptile").specials["invisibility"]["effects"]
+        invisibility = {**invisibility, "skip": [], "effects": fire}
+    fighter = replace(fighter, specials={**fighter.specials, "invisibility": invisibility})
+    built = fighter_build.build(
+        clean, mkt, "cyber-smoke", description=fighter, allow_extended_effects=version == 7,
+    )
+    if version >= 6 and built.report["smre"]["spear"]["unknown"]:
         raise ValueError(f"SMRE did not resolve the tether: {built.report['smre']['spear']['unknown']}")
+    if version == 7:
+        built.report["air_throw_donor"] = air_throw.read(mkt, fighter.donor_fighter_id)
     rom = bytearray(built.rom)
     install_run_invisibility(rom, clean, built)
     proof_harness.v01.proof_base(rom)
@@ -117,7 +126,7 @@ def main() -> None:
     parser.add_argument("clean", type=Path)
     parser.add_argument("mkt", type=Path)
     parser.add_argument("-o", "--output", type=Path, required=True)
-    parser.add_argument("--version", type=int, choices=(1, 6), default=1)
+    parser.add_argument("--version", type=int, choices=(1, 6, 7), default=1)
     args = parser.parse_args()
     if args.output.resolve() in {args.clean.resolve(), args.mkt.resolve()}:
         parser.error("Choose a separate output path")
@@ -126,7 +135,7 @@ def main() -> None:
         file.write(rom)
     print("SHA-256", hashlib.sha256(rom).hexdigest())
     print("Generic payload", hex(len(built.payload)), "selectors", built.selectors)
-    if args.version == 6:
+    if args.version >= 6:
         print("Spear input: Back, Back + Low Punch. Ground only.")
     print("Invisibility input: hold Block, Up, Up, press Run. Ground only.")
     for name, value in built.report.items():

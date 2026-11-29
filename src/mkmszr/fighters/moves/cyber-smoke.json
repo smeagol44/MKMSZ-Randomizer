@@ -48,6 +48,15 @@
           }
         },
         {
+          "op": "effect",
+          "effect": {
+            "mkt_fx": 30
+          },
+          "src": {
+            "effect": "MKT 0x80074CD8"
+          }
+        },
+        {
           "op": "sleep",
           "ticks": 6,
           "src": {
@@ -66,11 +75,7 @@
   "gaps": [
     {
       "move": "invisibility",
-      "what": "SMRE cannot lower the Run trigger and donor invisibility toggle. The proof shim supplies the original input and reuses the host Eye stealth timer. Donor effect 0x1E exceeds the available stock-size type-5 tail."
-    },
-    {
-      "move": "spear",
-      "what": "SMRE stops before projectile and victim transfer."
+      "what": "SMRE cannot lower the Run trigger and donor invisibility toggle. The proof shim supplies the original input and reuses the host Eye stealth timer."
     },
     {
       "move": "air_throw",
