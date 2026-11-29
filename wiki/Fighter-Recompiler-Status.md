@@ -2,6 +2,12 @@
 
 > **Scope:** living progress page for the fixed [Fighter recompiler plan](Fighter-Recompiler-Plan). It records the current milestone, the task list and acceptance checklist agreed when each milestone starts, debt, owner decisions and baseline identities. Update it in the same PR as the work it records. The plan itself is not edited here.
 
+## Rayden at the stock size; randomizer off with Cyber Smoke (2026-11-29)
+
+**Rayden (owner: compress him a little rather than validate the larger file).** His description sets `body.pattern_merge: 25`, the smallest distance tried that fits: 3,823 patterns merged, 13,118 pixels changed (Smoke's 60 changed 27,776). His payload blob now fits the body tail and file `0x87` is `0x459E0`, the stock size, so his `PRODUCT_FILE_BUDGET` exception is removed. Implementation/CI-confirmed; no separate runtime validation (owner decision). Distances measured on his body: 20 saves 3,016 bytes, 25 saves 17,560, 30–35 save 21,528 (his overage was 16,356).
+
+**Randomizer off with Cyber Smoke.** The randomizer-off build linked fighters with `fighter_build.build`, which leaves out what Smoke's description adds (air-throw scripts, extended effects, compact body, `fighter_extensions`). It now uses `fighter_build.full_build`, the same link production uses, at the proof transport's fixed address, and writes the final fighter file into its stock place; a file that does not fit there (extended effects) is refused. Sektor, Reptile and Rayden link byte-identically either way. Smoke's payload is `0x3520` of the transport's `0x4000`; the ambient puff scheduler hook, the rope draw hook and the Block press slot point into it (static). `MKMSZR_cyber-smoke_randomizer-off_build_v01.z64`. Runtime Pending the owner.
+
 ## Cyber Smoke stock-size composition proof v20
 
 **Owner decision (2026-11-29):** the near-lossless pattern merge at colour distance 60 ("I can barely tell the difference"). Smoke's description sets `body.pattern_merge: 60`; `body_build.merge_patterns` runs before Type-5 encoding. Other fighters are unchanged (Sektor, Reptile and Rayden builds are byte-identical).
@@ -21,9 +27,9 @@
 - **Wind.** The Pause/resume Controller Pak path `0x8003C5CC` takes the arena cursor (`0x80066410`), adds `0x2000` and runs on that borrowed stack without consulting the free-space helper `0x80066420` (Static-confirmed, clean ROM). In the v17 capture only `0x1AA8` bytes were free, so the stack crossed the limit and its spill overwrote the floor count (`0x80290998`). With the stock file the tail would hold `0xA50C`.
 - **Why the guard missed it.** `body_build.SAFE_END = 0x4E544` came from Sektor proofs v49/v50, which ran on the clean ROM with a stage select. The randomizer adds its own arena users (HUD data `0x1200` per stage, rich Inventory `0x1200` on first open, generated stage resources). The only file size proven in the product is the stock size: Sektor and Reptile ship at exactly `0x459E0`.
 - **V18 and v19 treat symptoms.** V18 halves the Pause stack to `0x1000`, so a deeper Pak call would now write into live arena data below the cursor. V19 disconnects the rich Inventory renderer, but Fortress still overflows at load. Neither is a product fix.
-- **Rayden is at risk too.** His product file is `0x499C4`, `0x3FE4` over stock and `0x39C` past the Fortress headroom sampled with stock Sub-Zero. A full-randomizer Fortress and Pause check is Pending the owner.
+- **Rayden is at risk too.** His product file is `0x499C4`, `0x3FE4` over stock and `0x39C` past the Fortress headroom sampled with stock Sub-Zero. Superseded the same day: instead of a runtime check, his body takes a gentle pattern merge (below) and fits the stock size.
 
-**Product guard (Implementation-confirmed).** `fighter_build.production` now refuses a fighter file larger than `body_build.PRODUCT_END` (the stock size). Rayden is held at his current size (`PRODUCT_FILE_BUDGET`), so he cannot grow, pending that check. `SAFE_END` stays for proof harness builds only.
+**Product guard (Implementation-confirmed).** `fighter_build.production` now refuses a fighter file larger than `body_build.PRODUCT_END` (the stock size). `PRODUCT_FILE_BUDGET` holds per-fighter exceptions; none remain. `SAFE_END` stays for proof harness builds only.
 
 **Where Smoke's bytes go (static, this branch).**
 

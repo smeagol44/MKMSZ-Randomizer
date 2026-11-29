@@ -1024,12 +1024,31 @@ class Production:
     manifest: dict[str, Any]
 
 
-# Product fighter-file budgets (file 0x87 bytes, resident in every stage's arena). Default: the
-# stock size (body_build.PRODUCT_END). Rayden shipped at his current size before the product
-# budget was known (0x3FE4 over stock, 0x39C past the Fortress headroom sampled with stock
-# Sub-Zero): frozen there, so he cannot grow, until a full-randomizer Fortress and Pause check
-# (Pending the owner) or a smaller build.
-PRODUCT_FILE_BUDGET = {"rayden": 0x499C4}
+def _full_link(clean: bytes, mkt: bytes, name: str, d: fd.FighterDescription, air_move: Any,
+               air_slots: tuple[int, ...], link_va: int, indirect: dict[str, int] | None) -> Built:  # fmt: skip
+    from . import fighter_extensions
+
+    made = build(clean, mkt, name, link_va=link_va, indirect=indirect, description=d,
+                 allow_extended_effects=True, compact_body=d.body.compact_type5)  # fmt: skip
+    return fighter_extensions.link(clean, mkt, d, made, air_move, air_slots)
+
+
+def full_build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA) -> Built:
+    """The fighter as production links it (the description's air-throw scripts, extended
+    effects, compact body and :mod:`fighter_extensions`), at a fixed link address: the 16 MiB
+    image for the raw-loaded proof transport (randomizer off). ``Built.file87`` is the final
+    fighter file (the extensions may add to it after :func:`build` wrote the ROM copy)."""
+
+    from . import fighter_extensions
+
+    d, air_move, air_slots = fighter_extensions.request_scripts(mkt, fd.load(name))
+    return _full_link(clean, mkt, name, d, air_move, air_slots, link_va, None)
+
+
+# Product fighter-file budgets (file 0x87 bytes, resident in every stage's arena): a per-fighter
+# exception to the stock size (body_build.PRODUCT_END). None today: Rayden, 0x3FE4 over before
+# the budget was known, fits since his pattern merge (body.pattern_merge 25, owner 2026-11-29).
+PRODUCT_FILE_BUDGET: dict[str, int] = {}
 
 
 def production(clean: bytes, mkt: bytes, name: str, *, fixed_va: int = FIXED_VA) -> Production:
@@ -1051,9 +1070,7 @@ def production(clean: bytes, mkt: bytes, name: str, *, fixed_va: int = FIXED_VA)
     d, air_move, air_slots = fighter_extensions.request_scripts(mkt, fd.load(name))
 
     def link(delta: int, indirect: dict[str, int] | None = None) -> Built:
-        made = build(clean, mkt, name, link_va=LINK_VA + delta, indirect=indirect,
-                     description=d, allow_extended_effects=True, compact_body=d.body.compact_type5)
-        return fighter_extensions.link(clean, mkt, d, made, air_move, air_slots)
+        return _full_link(clean, mkt, name, d, air_move, air_slots, LINK_VA + delta, indirect)
 
     probe = link(0)
     buttons = sorted(probe.moved_tables)

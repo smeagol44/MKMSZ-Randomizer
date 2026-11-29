@@ -65,22 +65,34 @@ class FighterOnlyPatch:
     name: str = "fighter-only"
 
     def apply(self, rom: RomImage, context: PatchContext) -> tuple[str, ...]:
-        from ..fighter_import import description, fighter_build, fighter_help, fighter_icons
+        from ..fighter_import import (
+            body_build,
+            description,
+            fighter_build,
+            fighter_help,
+            fighter_icons,
+        )
 
         if len(rom.data) != CLEAN_SIZE:
             raise PatchError("the fighter-only build needs the 16 MiB ROM")
         clean = rom._original
-        made = fighter_build.build(clean, self.mkt, self.fighter)
+        # As production links him (extensions included: Cyber Smoke's air throw, puffs and rope)
+        made = fighter_build.full_build(clean, self.mkt, self.fighter)
+        if made.report.get("extended_effects") or len(made.file87) != body_build.FILE87_SIZE:
+            raise PatchError(f"fighter {self.fighter}: his file 0x87 does not fit its stock place "
+                             "(randomizer off has no generated-output tail)")  # fmt: skip
+        image = bytearray(made.rom[:CLEAN_SIZE])
+        image[body_build.FILE87_ROM : body_build.FILE87_ROM + body_build.FILE87_SIZE] = made.file87
         data = rom.data
         moved = 0
         for base in range(0, CLEAN_SIZE, 0x1000):
-            if made.rom[base : base + 0x1000] == clean[base : base + 0x1000]:
+            if image[base : base + 0x1000] == clean[base : base + 0x1000]:
                 continue
             for off in range(base, base + 0x1000, 4):
-                if off in (0x10, 0x14) or made.rom[off : off + 4] == clean[off : off + 4]:
+                if off in (0x10, 0x14) or image[off : off + 4] == clean[off : off + 4]:
                     continue
                 rom.expect_bytes(off, clean[off : off + 4])
-                data[off : off + 4] = made.rom[off : off + 4]
+                data[off : off + 4] = image[off : off + 4]
                 moved += 1
         for off, (old, new) in transport_edits(
             made.link_va & ~0x20000000, fighter_build.PAYLOAD_LIMIT, fighter_build.SCRATCH_ROM

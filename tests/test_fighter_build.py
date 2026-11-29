@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import os
 from pathlib import Path
@@ -9,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from mkmszr.fighter_import import body_build
+from mkmszr.fighter_import import description as fd
 from mkmszr.fighter_import import fighter_build as fb
 
 CLEAN, MKT = os.environ.get("MKMSZR_CLEAN_ROM"), os.environ.get("MKMSZR_MKT_ROM")
@@ -460,7 +462,11 @@ RAYDEN_V30_PAYLOAD_SHA256 = "05458f184d51373b"
 
 @needs_roms
 def test_rayden_and_reptile_moves_come_from_smre(roms: tuple[bytes, bytes]) -> None:
-    built = fb.build(*roms, "rayden")
+    # Without his pattern merge (body.pattern_merge, 2026-11-29): the merge moves his move art in
+    # the file, which changes only the payload's art offsets (ori immediates).
+    rayden = fd.load("rayden")
+    unmerged = dataclasses.replace(rayden, body=dataclasses.replace(rayden.body, pattern_merge=0))
+    built = fb.build(*roms, "rayden", description=unmerged)
     assert hashlib.sha256(built.payload).hexdigest().startswith(RAYDEN_V30_PAYLOAD_SHA256)
     assert set(built.report["smre"]) == {"lightning", "reversed_lightning", "teleport", "torpedo", "shocker"}
     assert all(v["record"].startswith("0x800AB") for v in built.report["smre"].values())
