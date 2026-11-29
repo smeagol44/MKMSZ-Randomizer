@@ -42,7 +42,14 @@ TYPE_END = 0x41684
 PALETTE_OFF = 0x4584C
 FILE_TABLE_87 = 0xA5664  # file 0x87's (start, end) entry in the file table
 SCRIPT_REF_START = 0x1B0
-SAFE_END = 0x4E544  # v49 budget: the largest file the runtime-confirmed placement allowed
+# The largest file the Sektor proof placement ran with (v49, clean ROM + stage select). Not a
+# product budget: the randomizer's own heap use (HUD, rich Inventory, generated resources) leaves
+# far less arena than the proof harness (Memory-and-Allocation-Map, 2026-11-29).
+SAFE_END = 0x4E544
+# The product budget: the stock size, the only file 0x87 size proven in the full randomizer
+# (Sektor, Reptile). The stage arena is an unchecked bump allocator, so growth over stock comes
+# straight out of each stage's headroom (Fortress: 0x3C48 sampled with stock Sub-Zero).
+PRODUCT_END = FILE87_SIZE
 RUN_RATE_ROM = 0x2F7A0  # ordinary Run setup: addiu a0, zero, 2
 RUN_RATE_STOCK = 0x24040002
 PUSH_TARGET, RUN_TARGET = 0x1B0, 0xEE8
@@ -234,6 +241,51 @@ def visible_rows(fr):
     return [fr["padded"][y * fr["stride"] : y * fr["stride"] + fr["w"]] for y in range(fr["h"])]
 
 
+def _pad_type5_frame(frame: dict, left: int, top: int) -> dict:
+    """Shift pixels inside a transparent canvas and keep their actor-relative origin."""
+    width, height = frame["w"] + left, frame["h"] + top
+    stride, aligned_height = align4(width), align2(height)
+    rows = visible_rows(frame)
+    pixels = bytes(top * stride) + b"".join(
+        bytes(left) + row + bytes(stride - width) for row in rows
+    ) + bytes((aligned_height - height) * stride)
+    return {
+        **frame, "w": width, "h": height, "stride": stride, "eh": aligned_height,
+        "x": frame["x"] + left, "y": frame["y"] + top, "padded": pixels,
+        "blocks": make_blocks(pixels, stride, aligned_height),
+    }
+
+
+def align_type5_frames(frames: dict) -> dict:
+    """Choose the transparent padding that makes 4-by-2 patterns reusable across poses."""
+    # Keep the highest texture dimensions and decoded footprint within the unpadded corpus.
+    max_width = max(frame["stride"] for frame in frames.values())
+    max_height = max(frame["eh"] for frame in frames.values())
+    max_pixels = max(len(frame["padded"]) for frame in frames.values())
+    candidates = {}
+    for key, frame in frames.items():
+        variants = [frame]
+        for top, left in ((y, x) for y in range(2) for x in range(4) if x or y):
+            stride, height = align4(frame["w"] + left), align2(frame["h"] + top)
+            if stride <= max_width and height <= max_height and stride * height <= max_pixels:
+                variants.append(_pad_type5_frame(frame, left, top))
+        candidates[key] = [(variant, set(variant["blocks"]) - {ZERO_BLOCK}) for variant in variants]
+
+    chosen = {key: 0 for key in frames}
+    use = Counter(pattern for variants in candidates.values() for pattern in variants[0][1])
+    # Rerank after neighboring frames move. Three deterministic passes bound web build time.
+    for _ in range(3):
+        for key, variants in candidates.items():
+            use.subtract(variants[chosen[key]][1])
+            best = min(
+                range(len(variants)),
+                key=lambda index: sum(not use[pattern] for pattern in variants[index][1]),
+            )
+            chosen[key] = best
+            use.update(variants[best][1])
+    return {key: variants[chosen[key]][0] for key, variants in candidates.items()}
+
+
 def composite(body, part, remap=None, codec="flattened"):
     """Flatten a multi-part donor frame: nonzero ``part`` pixels (optionally remapped) over ``body``,
     both placed by their actor-relative anchors."""
@@ -408,6 +460,74 @@ class Donor:
 # -- Type-5 encoder -------------------------------------------------------------------------------
 
 ZERO_BITS, ZERO_BASES = (2, 2, 3), (0, 4, 8)
+
+
+def merge_patterns(frames: dict, palette: list[tuple[int, int, int]], max_distance: int) -> tuple[dict, dict]:
+    """Near-lossless Type-5 recompression (owner, 2026-11-29: Cyber Smoke at 60).
+
+    Rarest first, a pattern is replaced by a live pattern that differs in exactly one pixel,
+    whose two colours are at most ``max_distance`` apart in RGB and are both opaque or both
+    transparent; the closest, then the most used, then the lowest bytes wins (deterministic).
+    Returns the frames with their blocks and pixels rewritten, and a report."""
+
+    def dist2(a: int, b: int) -> int:  # squared RGB distance
+        return sum((x - y) ** 2 for x, y in zip(palette[a], palette[b], strict=True))
+
+    limit2 = max_distance * max_distance
+
+    use: Counter = Counter()
+    for fr in frames.values():
+        use.update(b for b in fr["blocks"] if b != ZERO_BLOCK)
+    near: dict = {}
+    for p in use:
+        for i in range(8):
+            near.setdefault((i, p[:i] + p[i + 1 :]), set()).add(p)
+    alive, repl = set(use), {}
+    for p in sorted(use, key=lambda p: (use[p], p)):
+        if p not in alive:
+            continue
+        best = None
+        for i in range(8):
+            for q in near[(i, p[:i] + p[i + 1 :])]:
+                if q == p or q not in alive or (p[i] == 0) != (q[i] == 0):
+                    continue
+                d = dist2(p[i], q[i])
+                if d <= limit2:
+                    key = (d, -use[q], q)
+                    if best is None or key < best[0]:
+                        best = (key, q)
+        if best is None:
+            continue
+        q = best[1]
+        alive.discard(p)
+        repl[p] = q
+        use[q] += use[p]
+        for i in range(8):
+            near[(i, p[:i] + p[i + 1 :])].discard(p)
+
+    def final(b: bytes) -> bytes:
+        while b in repl:
+            b = repl[b]
+        return b
+
+    out, changed = {}, 0
+    for key, fr in frames.items():
+        blocks = [final(b) for b in fr["blocks"]]
+        if blocks == fr["blocks"]:
+            out[key] = fr
+            continue
+        stride, padded = fr["stride"], bytearray(fr["padded"])
+        bw = stride // 4
+        for bi, (old, new) in enumerate(zip(fr["blocks"], blocks, strict=True)):
+            if old == new:
+                continue
+            by, bx = divmod(bi, bw)
+            for r in range(2):
+                at = (by * 2 + r) * stride + bx * 4
+                padded[at : at + 4] = new[r * 4 : r * 4 + 4]
+            changed += sum(x != y for x, y in zip(old, new, strict=True))
+        out[key] = {**fr, "blocks": blocks, "padded": bytes(padded)}
+    return out, {"merged": len(repl), "patterns": len(use) - len(repl), "pixels_changed": changed}
 
 
 def split_even(seq, n):
@@ -937,7 +1057,10 @@ def donor_loop_target(donor: Donor, root: int, frames: list[int]) -> int:
     raise LayoutError(f"script 0x{root:X} does not end in a loop the builder can copy")
 
 
-def donor_frames_by_phase(donor: Donor, root: int, starts: set[int]) -> list[list[int]]:
+def donor_frames_by_phase(
+    donor: Donor, root: int, starts: set[int], max_phases: int | None = None, *,
+    follow_fighter_branches: bool = False,
+) -> list[list[int]]:
     """Body frames of the donor script at ``root`` grouped by phase, every token skipped (with its
     operands), up to a jump/stop or the next script start. The frame after a helper step (tokens
     12 and 14) is the helper object's (token 11's actor, e.g. Reptile's forceball forming in his
@@ -949,10 +1072,16 @@ def donor_frames_by_phase(donor: Donor, root: int, starts: set[int]) -> list[lis
     for _ in range(4 * MAX_SCRIPT_WORDS):
         v = donor.m32(pos)
         if v == 0:
+            # Some roots continue into projectile data after the requested body phases.
+            if max_phases is not None and sum(bool(phase) for phase in phases) >= max_phases:
+                break
             phases.append([])
             pos += 4
             if pos in starts:
                 break
+        elif follow_fighter_branches and v == 8:
+            fighter, destination = donor.m32(pos + 4), donor.m32(pos + 8)
+            pos = destination if fighter == donor.fighter_id else pos + 12
         elif MKT.is_token(v):
             if v in (1, 2):
                 break
@@ -965,6 +1094,9 @@ def donor_frames_by_phase(donor: Donor, root: int, starts: set[int]) -> list[lis
                 phases[-1].append(v)
             helper_next = False
             pos += 4
+    else:
+        if follow_fighter_branches:
+            raise LayoutError(f"script 0x{root:X} did not reach its phase end")
     return [p for p in phases if p]
 
 
@@ -1347,9 +1479,10 @@ def reduce_palette(donor_palette: list[int], usage: Counter, colours: int = 16) 
 
 
 def build_body(description: FighterDescription, clean: bytes, mkt: bytes, extras: Extras,
-               rom: bytearray | None = None) -> Body:  # fmt: skip
+               rom: bytearray | None = None, *, compact: bool = False) -> Body:  # fmt: skip
     """Build the fighter body. When ``rom`` is given (the clean 16 MiB image being built), the
-    Run-rate edit is applied to it; the file image is returned in :class:`Body`."""
+    Run-rate edit is applied to it; the file image is returned in :class:`Body`.
+    The compact link can align the body frames before encoding its shared dictionary."""
 
     body_d = description.body
     layout = body_d.layout
@@ -1371,7 +1504,8 @@ def build_body(description: FighterDescription, clean: bytes, mkt: bytes, extras
     if body_d.secondary_scripts:
         _t1 = MktRom(donor.mkt).table1(donor.fighter_id)
         _starts = set(donor.table0) | set(_t1)
-    new_scripts = {s: donor_frames_by_phase(donor, (donor.table0 if t == 0 else _t1)[i], _starts)[:n]
+    new_scripts = {s: donor_frames_by_phase(donor, (donor.table0 if t == 0 else _t1)[i], _starts, n,
+                                           follow_fighter_branches=s in body_d.branch_scripts)
                    for s, (t, i, n) in body_d.secondary_scripts.items()}  # fmt: skip
     for s in body_d.reverse_scripts:  # backwards from the last but one (MKT ani_backward)
         flat = [r for p in new_scripts[s] for r in p]
@@ -1461,6 +1595,15 @@ def build_body(description: FighterDescription, clean: bytes, mkt: bytes, extras
     n_old, n_run = len(old_groups), len(run_groups)
     # Pattern priority: extra groups (last first), then Run, then the inherited body.
     order = list(range(len(groups) - 1, n_old + n_run - 1, -1)) + list(range(n_old, n_old + n_run)) + list(range(n_old))
+    if compact:
+        frame_cache = align_type5_frames(frame_cache)
+    merge_report = None
+    if body_d.pattern_merge:
+        from .power_icons import bgr555_to_rgb
+
+        rgb = [bgr555_to_rgb(int.from_bytes(palette[2 * i : 2 * i + 2], "big")) for i in range(16)]
+        frame_cache, merge_report = merge_patterns(frame_cache, rgb, body_d.pattern_merge)
+        log.append(f"PATTERN MERGE <= {body_d.pattern_merge}: {merge_report}")
     enc = encode(frame_cache, groups, order)
 
     file87 = bytearray(clean_file)
@@ -1672,6 +1815,7 @@ def build_body(description: FighterDescription, clean: bytes, mkt: bytes, extras
         "file_end": new_end, "file_budget": SAFE_END, "chain_start": chain_start,
         "chain_free": TYPE_END - chain_start,
         "packed_scripts": [s for s, c in slot_cfg.items() if c["mode"] == "packed"],
+        "pattern_merge": merge_report,
     }  # fmt: skip
     for k in all_keys:
         dec, mid, w, h = decode_type5(file87, shape_map[k], len(groups))

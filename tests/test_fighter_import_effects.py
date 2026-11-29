@@ -88,6 +88,55 @@ def test_layout_records() -> None:
             assert u32(data, desc - 4) == 0  # 0x8001BDA0: non-zero = slot override
 
 
+def test_split_layout_keeps_images_and_anchors_in_script_order() -> None:
+    art = _art(compressed=True)
+    near, far = 0x1000, 0x5000
+    frame_bytes, _ = effects.layout_shapes(art.frames[:1], near, art.compressed)
+    prefix, placed = effects.layout_split(art, near, near + len(frame_bytes), far)
+    assert prefix == frame_bytes and placed.offset == far
+    image = bytearray(placed.end)
+    image[near:near + len(prefix)] = prefix
+    image[far:placed.end] = placed.data
+
+    def word(at: int) -> int:
+        return int.from_bytes(image[at:at + 4], "big")
+
+    assert image[far:far + len(art.palette_record())] == art.palette_record()
+    for index, frame in enumerate(art.frames):
+        shape = word(placed.script + 4 * index)
+        descriptor = word(shape)
+        pixels = word(descriptor)
+        assert (shape < far) == (index == 0)
+        assert word(shape + 4) == word(descriptor - 4) == 0
+        assert word(descriptor + 4) == (frame.width << 16) | frame.height
+        assert word(descriptor + 8) == (frame.anchor_x << 16) | frame.anchor_y
+        assert _decode_type4_with_ring(image[pixels:], bytearray(1024)) == frame.indices
+    assert word(placed.script + 4 * len(art.frames)) == 0
+
+
+def test_layout_split_fills_gap_with_later_frame_in_script_order() -> None:
+    wide = effects.EffectFrame(8, 4, 0, 0, bytes(range(32)))
+    small = effects.EffectFrame(4, 2, 0, 0, bytes(range(8)))
+    art = effects.EffectArt((wide, small), (0, 1))
+    start, far = 0x100, 0x400
+    gap = len(effects.layout_shapes([small], 0)[0])
+    prefix, placed = effects.layout_split(art, start, start + gap, far, fill_gap=True)
+    assert len(prefix) == gap
+    image = bytearray(placed.end)
+    image[start:start + gap] = prefix
+    image[far:placed.end] = placed.data
+
+    def word(at: int) -> int:
+        return int.from_bytes(image[at:at + 4], "big")
+
+    first, second = word(placed.script), word(placed.script + 4)
+    assert far < first < placed.script
+    assert start <= second < start + gap
+    for shape, frame in zip((first, second), art.frames, strict=True):
+        pixels = word(word(shape)) + 4
+        assert image[pixels:pixels + len(frame.indices)] == frame.indices
+
+
 def _effect_payload() -> tuple[Assembler, effects.EffectLayout]:
     art = _art(True)
     placed = effects.layout(art, 0x46000)

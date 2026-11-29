@@ -1356,6 +1356,169 @@ def _object_here(w: _Walk, c: dc.Call, a: list) -> list[dict]:
     return []
 
 
+def _tether_tension(rom: bytes, reel: int, release: reading.Call) -> dict[str, Any]:
+    """Read the taut descriptor, repeat count and waits before the reel transfers the victim."""
+    routine = reading.read(rom, reel)
+    before = [call for call in routine.calls if call.pc < release.pc]
+    select = next(call for call in before if call.name == "get_char_ani")
+    part = next(call for call in before if call.name == "find_part")
+    bind = next(call for call in before if call.target == 0x8000E61C)
+    # The reel reads the descriptor from the animation cursor after adding a byte offset.
+    code = routine.insns
+    (frame_offset,) = [
+        step.imm for load, step, store in zip(code, code[1:], code[2:], strict=False)
+        if part.pc < load.pc < bind.pc and load.op == "lw" and load.imm == 0x41C
+        and step.op == "addiu" and step.rs == load.rt
+        and store.op == "sw" and store.imm == load.imm and store.rt == step.rt
+    ]
+    down, up = [call for call in before if call.name == "tether_shake"]
+    loop = next(ins for ins in code if ins.pc > up.pc and ins.op == "bne" and ins.target == down.pc)
+    if loop.rt != 0 or not any(ins.op == "addiu" and ins.rs == ins.rt == loop.rs and ins.imm == -1
+                               for ins in code if up.pc < ins.pc < loop.pc):
+        raise ValueError("unrecognized tether shake loop")
+    initial = next(ins for ins in reversed(code) if ins.pc < down.pc
+                   and ins.op == "addiu" and ins.rt == loop.rs and ins.rs == 0)
+    lead, windup = [call for call in before if call.name == "process_sleep"]
+    (step,) = [call for call in reading.read(rom, down.target).calls if call.name == "process_sleep"]
+    values = (frame_offset, *select.args[:2], part.args[0], down.args[0], up.args[0],
+              initial.imm, lead.args[0], windup.args[0], step.args[0])
+    if any(value is None for value in values) or frame_offset < 0 or frame_offset % 4:
+        raise ValueError("missing tether tension parameter")
+    dy = (down.args[0] ^ 0x80000000) - 0x80000000
+    if dy == 0 or (down.args[0] + up.args[0]) & 0xFFFFFFFF or not lead.pc < down.pc < up.pc < windup.pc:
+        raise ValueError("unrecognized tether shake offsets")
+    # After the shakes, the reel selects the body script and shows the first
+    # pose of its second part. The rate step after handoff shows the next pose.
+    body = [call for call in before if up.pc < call.pc < windup.pc]
+    if [call.name for call in body] != ["get_char_ani", "skip_frame", "do_next_a9_frame"]:
+        raise ValueError("unrecognized tether reel pose")
+    if any(arg is None for arg in body[0].args[:2]) or body[1].target != 0x8000D1A4:
+        raise ValueError("missing tether reel pose selection")
+    return {
+        "art": {"table": select.args[0], "slot": select.args[1], "part": part.args[0], "index": frame_offset // 4},
+        "lead_ticks": lead.args[0], "dy_px": dy, "step_ticks": step.args[0],
+        "cycles": initial.imm, "windup_ticks": windup.args[0],
+        "reel_pose": {"table": body[0].args[0], "slot": body[0].args[1], "part": 2, "offset": 1},
+    }
+
+
+def _tether_reel_sound(rom: bytes, reel: int, release: reading.Call) -> dict[str, Any]:
+    """Read the post-handoff sleep and the contiguous range selected by randu."""
+    routine = reading.read(rom, reel)
+    after = [call for call in routine.calls if call.pc > release.pc]
+    delay, choice, cue = after[:3]
+    if [call.name for call in (delay, choice, cue)] != ["process_sleep", "randu", "ft_sound"]:
+        raise ValueError("unrecognized tether reel sound")
+    # randu returns 1..n. The caller adds a signed bias, then passes the low halfword.
+    code = [ins for ins in routine.insns if choice.pc + 4 < ins.pc <= cue.pc + 4]
+    bias, mask, _, arg = code
+    if not (bias.op == "addiu" and bias.rs == 2 and mask.op == "andi"
+            and mask.rs == bias.rt and mask.imm == 0xFFFF
+            and arg.op in {"or", "addu"} and (arg.rd, arg.rs, arg.rt) == (4, mask.rt, 0)
+            and bias.imm >= -1 and choice.args[0] and delay.args[0]):
+        raise ValueError("unrecognized tether reel sound selection")
+    return {"after_ticks": delay.args[0], "sound": {"fighter": bias.imm + 1, "random": choice.args[0]}}
+
+
+def _tether(w: _Walk, c: dc.Call, args: list) -> list[dict]:
+    """Lift the shared tether routine from its caller, child, hit and release callbacks.
+
+    Read the linear call sites because the two animation-rate paths in the cast join
+    before the launch. The child is an argument of the shared routine, so variants
+    can use the same lowering with different placement.
+    """
+    if args[0] is None:
+        w.unknown(f"0x{c.pc:08X}: tether without a child callback")
+        return []
+    rom = w.gen.mkt
+
+    def calls(entry: int) -> list[reading.Call]:
+        return reading.read(rom, entry & 0xFFFFFFFF).calls
+
+    def named(body: list[reading.Call], name: str) -> reading.Call:
+        return next(call for call in body if call.name == name)
+
+    def src(pc: int) -> str:
+        return f"MKT 0x{pc:08X}"
+
+    try:
+        cast = calls(c.target)
+        begin = named(cast, "begin_special")
+        anims = [call for call in cast if call.name == "animate_table1"]
+        fast, normal = sorted(anims, key=lambda call: call.args[0])
+        named(cast, "proj_process")
+        visual = calls(named(cast, "tether_spawn_visual").target)
+        sound = named(visual, "ft_sound")
+        speed = named(cast, "proj_set_xvel")
+        wait = named(cast, "process_sleep")
+        recovery = next(call for call in cast if call.target == 0x8000DFA8)
+        variant = named(calls(args[0]), "tether_flight")
+        flight = calls(variant.target)
+        select = named(flight, "get_char_ani")
+        part = named(flight, "find_part")
+        check = named(flight, "proj_strike_check")
+        contact = named(flight, "tether_contact")
+        reel = named(calls(contact.target), "give_routine")
+        release = named(calls(reel.args[1]), "give_routine")
+        if w.gen.names.get(reel.args[1]) != "tether_reel" or w.gen.names.get(release.args[1]) != "tether_pull":
+            raise ValueError("unrecognized tether handoff")
+        pull = calls(release.args[1])
+        pull_speed = named(pull, "towards_x_vel")
+        code = reading.extent(rom, release.args[1])
+        stop = next(ins for ins in code if ins.op == "slti" and ins.imm > 0)
+        # The daze countdown is initialized after the victim switches to its dazed animation.
+        rate = named(pull, "init_anirate")
+        timer = next(stmt for stmt in dc.decompile(rom, release.args[1])
+                     if isinstance(stmt, dc.Store) and stmt.pc > rate.pc
+                     and stmt.off == 0x444 and stmt.value.const() is not None)
+        if any(x is None for x in (*variant.args[:2], *select.args[:2], part.args[0],
+                                   check.args[1], speed.args[1], pull_speed.args[2],
+                                   wait.args[0], normal.args[0], recovery.args[0])):
+            raise ValueError("missing tether parameter")
+        strike = w.gen.strike_index(check.args[1])
+        if strike is None:
+            raise ValueError("missing tether strike record")
+        # The record's reaction is the initial hit. The shared contact routine above
+        # installs the actual reel/pull independently of that per-fighter record.
+        strike["reaction"] = "tether_pull"
+        art = {"table": select.args[0], "slot": select.args[1], "part": part.args[0]}
+        from .lower_projectile import Donor, donor_part
+        donor = Donor(rom, w.gen.fighter)
+        frames = donor_part(donor, art, first_only=True).frames
+        reach = donor.frame(frames[0])["w"]
+        shape = donor.parts(frames[0])[0]
+        palette = donor.m32(shape + 12)
+        hold = {"reach_px": reach, "pull_speed": pull_speed.args[2], "stop_px": stop.imm,
+                "daze_ticks": timer.value.const(), "tension": _tether_tension(rom, reel.args[1], release),
+                "reel_sound": _tether_reel_sound(rom, reel.args[1], release)}
+        strike_va = w.gen.word(w.gen.word(STRIKE_TABLE + 4 * w.gen.fighter) + 4 * check.args[1])
+    except (AttributeError, IndexError, StopIteration, TypeError, ValueError) as exc:
+        w.unknown(f"0x{c.pc:08X}: tether sequence: {exc}")
+        return []
+    dx, dy = (v - 0x100000000 if v >= 0x80000000 else v for v in variant.args[:2])
+    w.note("MKT switches to a separate hit reel animation and checks two cooldown stamps; "
+           "the host ends the cast on shot cleanup or at daze entry and uses one-live-projectile gating")
+    w.note("MKT has distinct collision and rope objects; the host drives a single clipped rope "
+           f"at the rope tip (pull stop {src(stop.pc)}, daze {src(timer.pc)})")
+    return [
+        *_provenance(_begin_special(w, c, list(begin.args)), begin.pc),
+        {"op": "animate", "anim": {"table": 1, "slot": normal.args[1]},
+         "rate": normal.args[0], "rate_reacting": fast.args[0], "until": "phase_end",
+         "src": {"anim": src(normal.pc), "rate": src(normal.pc),
+                 "rate_reacting": src(fast.pc), "until": src(normal.pc)}},
+        *_provenance([{"op": "sound", "sound": {"fighter": sound.args[0]}}], sound.pc),
+        {"op": "projectile", "art": art, "offset": [dx, dy], "speed": speed.args[1],
+         "rate": 1, "strike": strike, "palette": palette, "tether": hold,
+         "impact": {"end": "reel"},
+         "src": {"art": src(part.pc), "offset": src(variant.pc), "speed": src(speed.pc),
+                 "rate": "host", "strike": src(strike_va), "palette": src(part.pc),
+                 "tether": src(release.args[1]), "impact": src(contact.pc)}},
+        *_provenance([{"op": "sleep", "ticks": wait.args[0]}], wait.pc),
+        *_provenance([{"op": "finish", "rate": recovery.args[0]}], recovery.pc),
+        {"op": "end"},
+    ]
+
+
 # ---- projectiles ---------------------------------------------------------------------------------
 # A projectile process (MKT ``proj_process``' child) reads as: its art (get_char_ani / find_part /
 # skip_frame; a part played to its end first with mframew is the forming part), close-range
@@ -1883,6 +2046,7 @@ CALL_RULES = {
     "shake_object": _shake_object,
     "ani_frame_at_t0": _frame_at,
     "proj_process": _projectile,
+    "tether_setup": _tether,
     "proj_object_here": _object_here,
     "new_object": _new_object,
     "ani_frame_at": _frame_at_t1,

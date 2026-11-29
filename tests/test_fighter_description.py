@@ -20,7 +20,10 @@ def _raw(fighter: str) -> dict:
 
 
 def test_packaged_descriptions_load() -> None:
-    assert fd.available() == ["rayden", "reptile", "sektor", "sektor-legacy"]
+    assert fd.available() == ["cyber-smoke", "rayden", "reptile", "sektor", "sektor-legacy"]
+    smoke = fd.load("cyber-smoke")
+    assert (smoke.donor_fighter_id, smoke.donor_name, smoke.title) == (14, "SMOKE", "SMOKE")
+    assert smoke.commands["spear"] == "ice_blast"
     rayden = fd.load("rayden")  # milestone 6: body, inputs, the five specials
     assert (rayden.donor_fighter_id, rayden.title, rayden.commands) == (24, "RAYDEN", {"lightning": "ice_blast", "reversed_lightning": "ice_blast_air",
                                                                          "teleport": "directional_ice_up", "torpedo": "ice_clone",

@@ -406,6 +406,64 @@ def install(rom: bytearray, clean: bytes, low: Lowered, storage_rom: int, storag
             rom[slot : slot + 4] = (hook or 0).to_bytes(4, "big")
 
 
+RUN_PRESS_CALLBACK = 0x800A0434
+STOCK_RUN_PRESS = 0x8003C7E8
+RUN_BLOCK_MASK = 0x000C
+
+
+def install_run_with_block(
+    rom: bytearray, clean: bytes, payload: bytes, start: int, limit: int, link_va: int, selector: int,
+) -> int:
+    """Move the staged HP command to a private table reached from Run press only."""
+    hp_table = HOST_POWERS["spine_rip"] - VA_TO_ROM
+    record = bytearray(rom[hp_table:hp_table + RECORD])
+    polar_blast = record_at(clean, HOST_POWERS["polar_blast"], VA_TO_ROM)
+    action = int.from_bytes(record[12:16], "big")
+    action_offset = action - link_va
+    if (
+        record[:4] != bytes.fromhex("00100010")
+        or record[4:8] != bytes(4)  # ground-only transfer mode
+        or not 0 <= action_offset <= len(payload) - 16
+        or int.from_bytes(payload[action_offset + 12:action_offset + 16], "big")
+        != (0x24040000 | selector)
+        or rom[hp_table + RECORD:hp_table + 2 * RECORD] != polar_blast
+        or rom[hp_table + 2 * RECORD:hp_table + 2 * RECORD + 2] != bytes(2)
+    ):
+        raise CommandError("Unexpected Run command staging record")
+    record[:4] = RUN_BLOCK_MASK.to_bytes(2, "big") * 2
+    table = bytes(record) + bytes(4)
+
+    offset = (len(payload) + 15) & ~15
+    rom_offset = start + offset
+    table_va = link_va + offset
+    code = Assembler(table_va + len(table), cached_calls=True)
+    code.li("t0", HELD_BUTTONS)
+    code.lhu("t1", 0, "t0")
+    code.andi("t1", "t1", RUN_BLOCK_MASK)
+    code.addiu("t0", "zero", RUN_BLOCK_MASK)
+    code.bne("t1", "t0", "done")
+    code.li("a0", table_va)
+    code.j(PARSER)
+    code.label("done")
+    code.jr("ra")
+    code.nop()
+    blob = table + code.link()
+    end = rom_offset + len(blob)
+    if end > limit:
+        raise CommandError("Run command table would exceed the fighter payload capacity")
+    if rom[rom_offset:end] != clean[rom_offset:end]:
+        raise CommandError("Run command table overlaps the built payload")
+
+    slot = RUN_PRESS_CALLBACK - VA_TO_ROM
+    if _u32(rom, slot) != STOCK_RUN_PRESS or _u32(clean, slot) != STOCK_RUN_PRESS:
+        raise CommandError("Unexpected Run press callback")
+    rom[slot:slot + 4] = (table_va + len(table)).to_bytes(4, "big")
+    rom[rom_offset:end] = blob
+    rom[hp_table:hp_table + RECORD] = polar_blast
+    rom[hp_table + RECORD:hp_table + RECORD + 2] = bytes(2)
+    return end
+
+
 def donor_commands(mkt: bytes, moves: list, spec: dict[str, str | None]) -> list[Command]:
     """Commands from the move programs (``command.src`` = the donor record) and the
     description's move -> host power map."""

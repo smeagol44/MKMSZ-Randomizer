@@ -2,6 +2,194 @@
 
 > **Scope:** living progress page for the fixed [Fighter recompiler plan](Fighter-Recompiler-Plan). It records the current milestone, the task list and acceptance checklist agreed when each milestone starts, debt, owner decisions and baseline identities. Update it in the same PR as the work it records. The plan itself is not edited here.
 
+## Cyber Smoke stock-size composition proof v20
+
+**Owner decision (2026-11-29):** the near-lossless pattern merge at colour distance 60 ("I can barely tell the difference"). Smoke's description sets `body.pattern_merge: 60`; `body_build.merge_patterns` runs before Type-5 encoding. Other fighters are unchanged (Sektor, Reptile and Rayden builds are byte-identical).
+
+- **Merge (static, this build):** 7,753 patterns merged (34,984 → 27,591 after frame alignment), 27,776 pixels changed by one ramp step; transparency unchanged. The emitted streams decode exactly to the merged frames (the build's own decode check).
+- **Placement:** the ambient puffs (type 4, `0x790` bytes) now go into the body tail's free span before falling back to appending (`fighter_extensions.link`); the move code blob (`0x3664`) and its 80-entry relocation table also fit there.
+- **Result:** file `0x87` is `0x459E0`, exactly the stock size and within the product budget (`body_build.PRODUCT_END`). No v17–v19 diagnostic is carried: the Pause stack is stock (`0x8003C5DC` = `24422000`), the rich Inventory renderer and the ambient puff scheduler are connected.
+- **Build:** the CLI with `--fighter cyber-smoke --seed SMOKE-COMPOSITION-1 --edition-name SMOKE --debug-all-keys` and the supported MKT donor. `MKMSZR_cyber-smoke-stock-size_composition_proof_v20.z64`, SHA-256 `e624b3da5790f04c1db52576cbdbb332b9acb0ac95997f848ea76bcb28607306`, CRC1/CRC2 `949B75CC / 79F6F542`.
+- **Runtime-confirmed bounded (owner, 2026-11-29: "v20 is good ... good enough for production").** The suggested gates were Wind from a fresh stage (Pause/resume, Inventory, both box-switch routes), Fortress load and gameplay with Inventory, Prison past the first door with Inventory, and his animations after the merge; the report does not itemize which routes were played. The owner has further checks to raise as separate fixes.
+
+## Cyber Smoke product memory budget (2026-11-29)
+
+**Diagnosis, Static-confirmed (independent review of PR #222/#223, clean ROM + Wiki measurements; no emulator run).** The v15–v19 Wind and Fortress failures share one cause: Smoke's resident fighter file `0x87` is `0x4E444`, `0x8A64` (35,428) bytes over stock `0x459E0`, and the full randomizer leaves far less stage-arena headroom than the clean-ROM harness that set the old `0x4E544` limit.
+
+- **The stage arena is unchecked.** File `0x87` and stage resources come from the native bump arena (cursor `0x80111ECC`, limit `0x80290990`); nothing refuses an allocation past the limit.
+- **Fortress.** The production composition with stock Sub-Zero sampled a Fortress high-water of `0x8028CD48`, `0x3C48` (15,432) bytes below the limit ([measurement](Production-Rich-Inventory-Music-Static-Investigation)). Smoke's extra `0x8A64` exceeds it by about `0x4E1C`: the load-time hang matches Sektor's size controls v45/v48, where padding alone hung Fortress on the Mission Objective screen.
+- **Wind.** The Pause/resume Controller Pak path `0x8003C5CC` takes the arena cursor (`0x80066410`), adds `0x2000` and runs on that borrowed stack without consulting the free-space helper `0x80066420` (Static-confirmed, clean ROM). In the v17 capture only `0x1AA8` bytes were free, so the stack crossed the limit and its spill overwrote the floor count (`0x80290998`). With the stock file the tail would hold `0xA50C`.
+- **Why the guard missed it.** `body_build.SAFE_END = 0x4E544` came from Sektor proofs v49/v50, which ran on the clean ROM with a stage select. The randomizer adds its own arena users (HUD data `0x1200` per stage, rich Inventory `0x1200` on first open, generated stage resources). The only file size proven in the product is the stock size: Sektor and Reptile ship at exactly `0x459E0`.
+- **V18 and v19 treat symptoms.** V18 halves the Pause stack to `0x1000`, so a deeper Pak call would now write into live arena data below the cursor. V19 disconnects the rich Inventory renderer, but Fortress still overflows at load. Neither is a product fix.
+- **Rayden is at risk too.** His product file is `0x499C4`, `0x3FE4` over stock and `0x39C` past the Fortress headroom sampled with stock Sub-Zero. A full-randomizer Fortress and Pause check is Pending the owner.
+
+**Product guard (Implementation-confirmed).** `fighter_build.production` now refuses a fighter file larger than `body_build.PRODUCT_END` (the stock size). Rayden is held at his current size (`PRODUCT_FILE_BUDGET`), so he cannot grow, pending that check. `SAFE_END` stays for proof harness builds only.
+
+**Where Smoke's bytes go (static, this branch).**
+
+| Part | Bytes |
+|---|---|
+| Body: 164 frames, 56 models, 34,984 patterns | table `0x23964` + streams `0x15954` (fills the stock area; `0x58C4` left for move art) |
+| Invisibility flames (MKT fx 30, 9 frames, 32 colours, type 4) | 36,556 in total; about `0x4C64` of it appended past the stock size |
+| Move code blob + relocation table | `0x3520` + table, appended |
+| Ambient puffs (5 frames, raw) | 4,068 + code |
+
+**Recompression measurements (static).**
+
+- **Lossless body recompression is near its ceiling.** 31,148 of the 34,984 patterns (89%, about 125 KB) are used by one frame only; no two frames are identical; regrouping the models (8 to 64 groups) is never smaller than the current 56. The stock encoder benchmark is within 1.1%.
+- **No taller or shorter blocks.** The native decoder (`0x80065E00`) reads `rows_per_block`, but its pattern writes (`0x80066200`, `0x80066308`) and transparent-run fill (`0x80066010`) are fixed at two rows of four pixels, so the block stays 2×4.
+- **Type 5 does not help the flames.** At 5 bits per pixel the estimate is about 39.7 KB, larger than their type-4 size. An optimal type-4 parse saves 916 bytes.
+- **Puffs.** Stored raw; type-4 or type-5 storage would save about 2.4 KB.
+- **Near-lossless pattern merge (owner chose distance 60, see v20).** Merging a rare pattern into one that differs in one pixel, never changing transparency, and only between close palette colours: up to distance 35 (closest greys) 3,751 patterns (15 KB, 13,588 pixels changed); up to 60 (one ramp step) 7,693 patterns (30 KB, 35,024 of 1,036,136 pixels, 3.4%). Re-encoded with the real encoder (table and streams), the body shrinks by 17,580 bytes (≤35), 25,784 (≤45) and 36,608 (≤60); ≤60 alone covers the `0x8A64` overage.
+
+## Cyber Smoke Inventory isolation proof v19
+
+**V18 runtime report, bounded (owner).** Opening Inventory hangs. The owner also observed corrupted scenery on the route that switches boxes from gameplay before opening Inventory. The supplied image shows the corruption. The exact transition that first corrupts the v18 run is Pending.
+
+**Static-confirmed on the earlier v17 Wind capture.** Its post-resume arena cursor `0x8028F958` leaves `0x1038` bytes to the native limit `0x80290990`. The rich renderer's first load, `0x80074318 → 0x8006643C`, asks for `0x1200` payload bytes plus an eight-byte arena header. With that cursor it writes the HUD data from `0x8028F960` through `0x80290B5F` and puts the new arena header at `0x80290B60`. This would cover the floor count at `0x80290998`. The v18 cursor at Inventory entry remains unobserved. Stock Inventory also runs the Controller Pak routine before the first draw (JAL at `0x800735D8`) and again on exit (`0x80073BA8`). The gameplay box-swap routine was evaluated with Left and Right seeded into the earlier capture, after checking its emitted opcodes against v18. Both directions updated input, box state and item slots and left the arena cursor and floor count intact. That bounded evaluation stops at the return to the native input handler.
+
+**V19 is an isolation proof.** It restores stock Inventory row, preview, paper and status drawing at ROM `0x73C98`, `0x74E68`, `[0x74EB8,0x74FA8)`, `0x759E0` and `0x75B88`. This disconnects the rich renderer's lazy allocation. A byte comparison confirms that v18's gameplay and menu box handlers, fighter payload, stage resources and Pak stack patch are identical in v19. Item names, portraits and progress presentation use stock rendering for this experiment. In a fresh Wind entry, check Inventory open/close, then on a separate fresh entry use the gameplay box shortcut and observe the level before opening Inventory. Record the first failing action and exact ROM identity. Runtime verification is Pending.
+
+Build from exact v18 with `Experimental/FighterRecompilerProofs/MKMSZR_build_cyber-smoke-inventory-isolation_proof_v19.py`. SHA-256 `9c17808e06465df7c90ca318a914945d240d300bbece19f86fef4eac35c31a40`, CRC1/CRC2 `BE039C4D / 0C64790D`.
+
+## Cyber Smoke Pause stack proof v18
+
+**Cause confirmed for the Wind floor corruption. Fix runtime validation pending.** The supplied `brokenwindstage.state` is Mupen64Plus state format `0x00010900` and records v17 ROM MD5 `166F8DA3AAF051B666B47D5918D30901`. State SHA-256 `4c0658a4968bb9e619de237b3f02c05aaf77b67457d7a8adb9807988e99210c4`. The capture is Wind, checkpoint 1, after resume. Live code matches the v17 stock scheduler call.
+
+The floor count word at `0x80290998` is `0x801AE688`. The original count at `0x80263248`, immediately before the still-valid floor record pointer, is `0x47` in both the decompressed stage file and the state. The player controller records the native no-floor value `0x7FBC00` at `+0x6B4`. The resident fighter body matches v17's file and the scene's floor records are still present.
+
+On Start resume, `0x800163B4` calls the native routine at `0x8003C5CC`. It saves the process stack pointer at arena cursor `+0x2008` and runs the Controller Pak check on a stack starting eight bytes below that. The capture contains the saved process SP `0x800FD740` at `0x80290EF0` and the return to `0x8003C614` at `0x80290EE0`, establishing pre-call cursor `0x8028EEE8`. That left `0x1AA8` bytes to the arena boundary `0x80290990`. The saved return address `0x80094ACC` at `0x802909BC` identifies the frame of `0x800943C4` at SP `0x80290978`. Its `sw s0, 0x20(sp)` at `0x800943F4` writes `0x801AE688` directly into the floor count. The exact cause of the earlier paused rendering symptoms is still pending a clean retest.
+
+V18 changes only ROM `0x3D1DC` from `0x24422000` to `0x24421000` plus the header CRC. With the captured cursor, it moves the saved stack slot to `0x8028FEF0` and the matching register spill to `0x8028F998`, inside the arena's free tail. Instruction evaluation confirms those addresses and that the original floor count survives that store. This is a bounded Wind proof without a general stack reservation or all-route stack-depth guarantee.
+
+Build from exact v17 with `Experimental/FighterRecompilerProofs/MKMSZR_build_cyber-smoke-pause-stack_proof_v18.py`. SHA-256 `745c9df5d28b65d6f86d300c87c6e0e1ddb9bffeb8fa7ed1e58ab8ffce24a2ea`, CRC1/CRC2 `94924624 / 73D4FB39`. Start a fresh stage to test because the supplied state already contains overwritten memory. The v17 ambient setting stays disabled for this comparison.
+
+## Cyber Smoke Pause isolation v17
+
+**Negative control, Runtime-confirmed bounded (owner).** V17 reproduces v16's stage corruption and fall-through with the ambient scheduler hook bypassed. The immediate post-resume Wind capture identifies the native stack overwrite documented under v18. The owner reported that Pause in the v16 run visibly corrupts the stage and resuming makes Smoke fall through the floor. Smoke, the enemy, and the Pause text were still visible in the supplied frame. The v16 screenshot establishes the rendered symptom on that run.
+
+The stock Pause callback at `0x80016300` changes the stage event and game state before yielding. The ordinary scheduler can finish its current pass on that transition. The imported ambient hook adds processes after that native pass. Existing puffs remain in the actor list while paused and their compressed frames use the shared decode scratch when a frame requests an upload. V17 isolates that entire optional path by restoring the retail scheduler call at ROM `0x13DA4` from `0x0C06CCB5` to `0x0C00A184`. The original delay slot is zero. The spear draw hook, complete `0x4E444` fighter allocation, and stage data are byte-identical to v16. Only the scheduler word and CIC-6102 CRC fields differ.
+
+Run `Experimental/FighterRecompilerProofs/MKMSZR_build_cyber-smoke-pause_proof_v17.py` on the exact v16 ROM. V17 SHA-256 `b292443c3ca1fe8a5585c4603e677ae645f1968807ecd29dcf413c7aa334e25e`, CRC1/CRC2 `94920624 / E2915336`. Retest from a fresh stage entry at the same location. A clean v17 retest implicates the optional ambient path on the tested route. Corruption in v17 would show that the ambient path is unnecessary to reproduce it.
+
+## Cyber Smoke compact randomizer composition v16
+
+**Rejected for Pause corruption (owner).** The owner reported that the exact v15 composition hangs in Wind. Other stages were untested in that report. The failure occurs above the previous file-`0x87` footprint limit, but the cause remains unverified. The v15 fixed wrapper applies all 80 relocations and reaches the scheduler target correctly in the instruction evaluator at three distinct file bases. The evaluator does not model stage allocation, DMA or actual texture uploads.
+
+V16 reduces resident file `0x87` from `0x4F7B4` to `0x4E444` (4,976 bytes saved, 256 bytes under the `0x4E544` guard). The Type-5 packer shares more body patterns by adding only transparent pixels and compensating the frame anchor. It keeps the largest decoded frame footprint within the original corpus. Type-4 invisibility frames fill the newly reclaimed gap as whole records while the script retains their original order. V16 keeps the same SMRE, controls, icons, audio and puff admission as v15.
+
+Use the same composition seed and options as v15. SHA-256 `d4dff835cef231c4af13dec9aaebfa6534afa8a9b17607e1e984925b93d298d4`. CRC1/CRC2 `949A56C4 / 8D72F57B`. The owner then reported visible stage corruption on Pause and a fall through the stage on resume. See v17 for the one-word ambient-path isolation.
+
+## Cyber Smoke randomizer composition v15
+
+**Rejected in Wind (owner, v15).** The draft WebApp offers Cyber Smoke in the visible MKT portrait at column 5, row 2 (donor fighter 14) and sets the default title to `SMOKE`. He uses Classic Specials and the donor outfit. Native Power Ups show the donor-based Spear, Teleport Uppercut and Invisibility icons and move help at the accepted Ice Blast, Directional Ice and Freeze on Contact slots. Slide and Super Slide get Smoke poses, and Polar Blast keeps its stock tile. Block air grab remains an innate action without an unlock slot.
+
+The v14 moves share the standard relocatable file-0x87 path in v15. The Run-with-Block command and airborne Block dispatch are published during each fighter-file load. The fixed scheduler trampoline runs the native scheduler before checking active stage state and confirming the relocated target against the current fighter file. Ambient admission stays capped at three processes. The effect's five indexed textures round-trip through the host type-4 codec. The rope draw trampoline replays the stock mask and calls the relocated override for a flagged tether.
+
+Reproduce with `--fighter cyber-smoke --seed SMOKE-COMPOSITION-1 --edition-name SMOKE --debug-all-keys` and the supported MKT donor. SHA-256 `10a03f3cdf81fa4ac340f1baec942af97908e88a5a313b1c2e98a64f082e2de5`, CRC1/CRC2 `949AB644 / 26B6E596`. The exact draft composition needs a boot, stage entry/re-entry, Power Ups and gameplay check. The fighter file is `0x4F7B4` bytes, `0x1270` above the previously runtime-bounded `0x4E544` footprint. This size applies only to the disposable composition candidate. See the [allocation map](Memory-and-Allocation-Map).
+
+## Cyber Smoke proof v14
+
+**Runtime-confirmed bounded (owner, 2026-11-29).** The v13 tester accepted the grounded-grab victim animation and the caster animation after the opening. V14 resolves Smoke's fighter-ID branch in the MKT opening script. Two correct poses replace four fallback frames, removing four gameplay updates from the opening. A successful release drives the victim outward and down into the floor check using MKT's final paired displacement, then plays the native knockdown impact cue at contact before damage and bounce. See [air throws](Fighter-Recompiler-Components#air-throws).
+
+Build with `--version 14`. SHA-256 `a51cf612279896d667194a35b965b2b4e374447feace403ac80dd4b9289db3ce`, CRC1/CRC2 `72EED46F / 74E73926`. Both v13 and v14 rebuild byte for byte. Check the first pose, the visible downward throw and the impact cue.
+
+## Cyber Smoke proof v13
+
+**Air grab Runtime-confirmed bounded (owner), corrections requested.** The tester saw the air grab play, accepted the victim animation and the caster's later poses, and reported the wrong opening pose, a long hold and a passive drop. Tap **Block** when Smoke and a nearby enemy are airborne. The victim uses its stock grounded-grab animation (MKMSZ primary slot `0x26`), including MONK3's native morph to the MONK2 base file. The first proof admits ordinary process classes 2–3 with one of the verified fighter files. See [air throws](Fighter-Recompiler-Components#air-throws).
+
+Build with `--version 13`. SHA-256 `91d5f184953c469e1c36b1df55ac726f020c85cda56135d2875ff8d59f1fa921`, CRC1/CRC2 `72EEEC7F / 7DBF0A2B`. Both v12 and v13 rebuild byte for byte. The proof reserves no production hooks or allocations.
+
+## Cyber Smoke proof v12
+
+**Smoke admission Runtime-confirmed bounded (owner). Height calibration Pending.** The owner confirmed the rings now appear in v11 and supplied a paused screenshot showing their centres above Smoke's head. V12 moves all eight puff spawn offsets down 52 source pixels (104 world units) to bring the rings around the upper body before they rise. The ROM diff is eight signed Y halfwords in the ambient placement table, at `0xF12754` through `0xF1277C`. Build with `--version 12`. SHA-256 `3529b32af9f9ff636804cd4262223200d87c9d7682f2cffbec45c43b6c0af867`, CRC1/CRC2 `72CDD067 / CAFF7DE3`. V11 rebuilds byte for byte.
+
+**Air grab, host animation trace Static-confirmed.** Owner requirement is to show the enemy's grounded-grab animation. The native player throw resolves enemy primary slot `0x26` after the grounded path's type-dependent asset morphs. Paired stepping, positioning tokens and the grounded hold/release are now traced. The air-grab proof still needs a single airborne target admission, paired timing and native floor release. The donor reader supplies Smoke's side from MKT. See [air throws](Fighter-Recompiler-Components#air-throws).
+
+## Cyber Smoke proof v11
+
+**Implementation-confirmed, manual validation Pending.** In v10 the owner accepted the rope and reported seeing a few body puffs only after pausing and resuming. The v10 emitter required scheduler mode 1. Ordinary stage entry writes mode 0, while native Pause sets mode 3 and Start resume writes mode 1. The v11 emitter accepts modes 0 and 1 only during the active stage event state. The existing actor, process, visibility and pool checks still apply, with a cap of three live puffs. See [ambient fighter smoke](Fighter-Recompiler-Components#ambient-fighter-smoke).
+
+Build with `--version 11`. SHA-256 `67737b04eaa74613152a49982ad50a404000dfd898ec3147ef020c6e20556d67`, CRC1/CRC2 `72CDD067 / CAFF7DE3`. All differing bytes are in the ambient smoke wrapper. V10 rebuilds byte for byte. The first manual check is sustained smoke after entering a stage and standing idle without opening Pause.
+
+## Cyber Smoke proof v10
+
+**Rope Runtime-confirmed bounded (owner). Body smoke needs correction.** The owner saw a few puffs after resuming from Pause and none during ordinary play. Body smoke uses the five shared MKT ring frames. The disposable proof admits at most three live puff processes, including allocation and release. It keeps the effect in the proof harness as approved by the owner. SMRE now reads the delayed reel cue selection from the shared MKT spear callback. The ROM plays the existing donor launch event `0xFF` and one of donor events `0xFD`/`0xFE` after two successful pull updates. The three cues respect the donor track's defaults with centred pan. See [tether and ambient smoke](Fighter-Recompiler-Components#ambient-fighter-smoke).
+
+Build with `--version 10` from the supported clean N64 inputs. SHA-256 `9743a1f16c4f40baaa10d39a95e08daaac87c5d37dafa3a4e34b63643d897139`, CRC1/CRC2 `72CDD067 / CAFF7DE3`. The v09 build still reproduces byte for byte. Check the launch on a miss and then a successful grounded reel using **Back, Back + Low Punch**. Check that puffs rise near Smoke while idle and moving, stop spawning while invisible, freeze in Pause and resume after a stage change. Stage headroom and the audible comparison with MKT remain Pending.
+
+## Cyber Smoke proof v09
+
+**Implementation-confirmed, manual validation Pending.** The owner confirmed v08's tension and requested two presentation changes. The flight and taut sprites move down 3 source pixels relative to v08 (16 total from the original). SMRE also follows the MKT reel's body-script selection and shows the second pose of its return part during the pull. For Cyber Smoke that is the partly closed chest frame `0x29A0`. The caster's existing recovery transition still occurs on miss cleanup or the start of daze. Build with `--version 9`. SHA-256 `74caadef9d2f538ec791ce04c78aa735aaf179b1f7a6761f76fdeb2308295bb0`, CRC1/CRC2 `72D26797 / 53DCDD51`.
+
+**Body smoke, Static-confirmed.** MKT's ambient emitter and puff asset are identified. The five decoded rings use the same asset as Sektor's missile trail. It packs into 4,364 bytes with the existing host effect layout. Porting the emitter and validating stage budgets remain Pending. See [Ambient fighter smoke](Fighter-Recompiler-Components#ambient-fighter-smoke).
+
+## Cyber Smoke proof v08
+
+**Runtime-confirmed bounded (owner).** The owner noticed the spear began pulling on the first hit. MKT selects its taut rope on contact and waits 30 donor ticks before giving the victim its pull callback. SMRE reads the taut descriptor and the shake and wait schedule from MKT's shared reel. The proof shows the straight rope on a successful grounded capture, plays the six small vertical shakes and holds the victim stationary for all 15 host updates (about half a second), then starts the existing pull. The rope's last taut pose remains through the pull. The vibration moves the rope sprite; the victim stays at its capture position before reeling.
+
+The proof carries v07's invisibility fire and v06's paused crop. Use **Back, Back + Low Punch** on the ground. Build with `--version 8`. SHA-256 `cad66dbaf3559cc7b00853b05fb05946dad841705cd20aae28f9fb636b70822e`, CRC1/CRC2 `72D26487 / 7A7225AF`. Exact v06 and v07 ROMs still reproduce with their version flags.
+
+## Cyber Smoke proof v07
+
+**Implementation-confirmed, manual validation Pending.** Hold **Block**, tap **Up, Up**, then press **Run** on the ground. Smoke now spawns the same fire as Reptile. His MKT cast calls effect `0x1E` at `0x80074CD8`. The proof uses the existing Reptile asset recipe with all nine frames, the original converted palette, two host updates per frame, and the same foot offset `0x71`. The v06 spear and stealth timer carry forward. SHA-256 `aca09764a67baaf072418d9a5641d10a687abdc0fc659d56a2842fb57425a4bc`, CRC1/CRC2 `72D264C5 / 670BE9BA`.
+
+The effect's frames fit across the unused type-5 tail after the existing move art and a short append to file `0x87`. The complete file is `0x4A368` bytes at ROM `[0x01820000, 0x0186A368)`. This uses the existing extended-ROM fighter region and stays below the `0x4E544` tested footprint. The proof builder uses `--version 7`.
+
+**Air throw donor reading, Static-confirmed.** SMRE resolves the Block event through the donor roster table and follows the capture, paired phase and release, with Smoke and Kano as two distinct inputs. The MKMSZ proof still needs an airborne-only capture for its chosen enemy and a paired victim animation plus native landing/KO handoff. See [Air throws](Fighter-Recompiler-Components#air-throws).
+
+## Cyber Smoke proof v06
+
+**Runtime-confirmed bounded (owner: “rope is good now”).** The owner reported that the rope could extend behind Smoke when pausing in mid-flight on some stages. Sektor v11's spawn snapshot is already enabled for the spear. The tether has an additional draw value, the crop length at actor `+0x104`. The last active scheduler pass can advance that value before Pause, while the renderer keeps the previous `+0x38` positions. The stale-position/fresh-length mismatch is static-confirmed. The stage dependence remains Pending.
+
+SMRE's tether lowerer now makes the paused draw use the forward span between the frozen tip and owner positions. The guarded proof hook at `0x800188C8` affects only the tracked player tether in native Pause state 3. Active flight and reel still use live coordinates. V06 uses **Back, Back + Low Punch** on the ground and retains v05's launch and recovery. SHA-256 `35a738640e5c8d1d75b4f8c743dcc22a2545d841fe6264ec863394cec005f7a7`, CRC1/CRC2 `0CA1F525 / 47EFBB19`.
+
+## Cyber Smoke proof v05
+
+**Implementation-confirmed, manual validation Pending.** The owner accepted v04's other behavior and asked for the rope to appear on the update after the chest opens. The proof uses `--version 5`, **Back, Back + Low Punch** on the ground. SHA-256 `bc898229cd7cb5045632a95ccef055240d5c2f3e4e91e5142764a4f22492c777`, CRC1/CRC2 `6CBE7B89 / 4CF27E47`.
+
+The cast shows MKT's final windup pose (`0x29B4`) for one host update before it starts the child. V04 put the tip 73 source pixels behind Smoke at spawn. The forward-span check suppressed drawing and strikes there for five updates. SMRE now resolves the first visible forward sample from the donor offset and the host velocity (14 world units forward, rounded). The first clip span is 7 source pixels. The existing flight speed, vertical placement, hitbox, pull, daze, and event-driven recovery carry over from v04.
+
+Exact v05 builder: commit `7aec929828d39ab39ec52ea6c4dd7ca6c7fc1c4d`. Exact v04 builder: commit `fccf0e63435e258437a1f3612a1f0604032010df`.
+
+## Cyber Smoke proof v04
+
+**Runtime-confirmed, bounded, launch timing correction requested.** The owner accepted the other behavior and asked for the launch change in v05. The owner's v03 test called for recovery when the rope finishes or the victim reaches the start of daze, a slightly lower rope, and earlier launch. The harness uses `--version 4`. Use **Back, Back + Low Punch** on the ground. SHA-256 `270a6168dde181281fa7e7bc21b9268006508fca42ad10c61f83bdda7e41d55e`, CRC1/CRC2 `6CBE7C89 / 704FA3A9`.
+
+- **Recovery:** The cast now yields while its tether is active. Projectile cleanup on a miss or block, or the victim entering daze on a hit, releases the caster on its next scheduler pass. It skips the timed closing animation. Failed allocation or removal of the child also releases the caster. The victim's 32-update daze runs in its own callback.
+- **Launch:** The cast still takes its frames, rate and launch sound from MKT. It omits one host update from the last windup frame's delay, so the projectile starts one gameplay update earlier.
+- **Height:** The rope sprite moves down another 3 source pixels (13 total from v02). The collision offset and strike data match v03.
+
+Commit `2b2c8754531fecdd3eca961a7da9c411bb60d7e0` retains the v03 builder. V01 still reproduces byte for byte.
+
+## Cyber Smoke proof v03
+
+**Runtime-confirmed, bounded, correction requested.** The owner's v03 test found that Smoke recovered too early, the rope remained slightly high and the launch still felt late. Maintainer's v02 test showed the rope too high, a long cast lock and enemies resuming without a visible daze. The v03 harness uses `--version 3`. Use **Back, Back + Low Punch** on the ground. SHA-256 `dab873d785d92d43a7e65c1fd57111257a4c2d9995a7c4b4208a9ab31b7c0435`, CRC1/CRC2 `6CBE7A49 / A029610B`.
+
+- **Rope:** The screenshot calibration moves the flight sprite down 10 source pixels through its draw anchor. The donor collision offset and strike record are unchanged.
+- **Caster recovery:** The post-launch hold is 8 donor ticks instead of 48, or 4 instead of 24 host updates before the closing animation. The projectile now verifies that its launch actor is still the live player and can finish the pull after Smoke regains control.
+- **Victim daze:** Arrival, a wall stop or a stalled reel now enter the daze callback after a valid capture. The callback keeps normal hit-reaction ownership and holds the victim's last stock hit pose when available. SMRE reads 64 donor ticks and lowers them to 32 gameplay updates, approximately one second at 30 Hz. The victim can take a follow-up hit during this hold.
+
+The accepted v01 ROM still reproduces byte for byte. Commit `952fc3b4f6371464b50ee62a59158c9004840ef0` retains the exact v02 builder.
+
+## Cyber Smoke proof v02
+
+**Runtime-confirmed, bounded, correction requested.** The owner confirmed the spear and pull and reported the three v03 issues above. The owner asked for spear and pull next using SMRE and deferred the ambient smoke particles. The v01 harness builds v02 with `--version 2`. Use **Back, Back + Low Punch** on the ground. The proof assigns it to Ice Blast's progression slot and stock cost (`0x20`). The v01 build still reproduces byte for byte. v02 SHA-256 `4fef4b694296bbf37aee7b252702c7373494633877fde35d19aab9f197ab5fab`, CRC1/CRC2 `6CBE7949 / CBA9057C`.
+
+SMRE reads the shared MKT tether routine rather than a Smoke move program. It follows the variant child pointer, reads the cast and recovery phases and launch sound, follows the successful-contact handoffs to the pull routine, and resolves each fighter's own strike record and rope frame. Cyber Smoke uses the placement `(-73, 17)` and 250-px rope from his donor record. Scorpion and Human Smoke use `(-20, 0)` and a 234-px rope with their own palette and hitbox. All three donor readings validate using the same engine rule.
+
+MKMSZ draws the donor rope with the stock Prison rope renderer. A compatible grounded enemy is pulled with native actor movement, then held briefly in the stock hit pose and returned through the standard reaction exit. The proof uses the normal cast recovery on contact and one-live-projectile gating. MKT's separate hit reel animation, hit presentation, exact cooldown behavior, and the ambient smoke effect are pending. Check the hit, pull, release, miss and block routes manually, starting on flat ground with a single enemy.
+
+## Cyber Smoke proof v01
+
+**Runtime-confirmed, bounded.** The maintainer reported that v01 works fine and noted the missing ambient smoke particles. It remains an exact reference build. Disposable clean-ROM proof from main `5c03a6d` and supported MKT N64 USA Rev. 2 donor. Uses the existing stage-select and max-EXP harness. Fighter 14 supplies the body, MKT combo graph and standing throw animation. The host supplies common movement and interaction poses where required. Proof SHA-256 `93a6b839ea946d79f34d670eee6d74d75dc8f0a54df93a72c76eb4d138adf1cd`, CRC1/CRC2 `ED1EF83A / 7146C8F4`. Builder `Experimental/FighterRecompilerProofs/MKMSZR_build_cyber-smoke_proof_v01.py`.
+
+- **Teleport Uppercut:** F,F + LK on the ground or in the air, target in range, zero Ice. SMRE reads `0x800ABE70` into the Sektor-style sink/relocate/rise/strike sequence without unknown action operations. Donor opponent-state checks and motion lead are omitted. The host uses its floor and landing handling. Enemy contact, launch, placement and aerial recovery still need a manual run.
+- **Invisibility:** Hold Block, tap Up twice, then press Run. The proof hooks MKMSZ Run press at `0x800A0434`, with a private command table and a guard for Block + Run. Cast animation (table 1, slot `0x0B`) and sound 10 follow the donor. Reuses MKMSZ Eye stealth with Reptile’s Ice-paid timer (64 Ice to cast), ground only. MKT’s `0x80074D04` visibility toggle, repeated-cast cancellation, and effect `0x1E` are open for porting. The effect art needs `0x9058` bytes, over the `0x68FC` bytes available in the body tail before alignment.
+- **Spear:** Omitted. SMRE stops at `0x80078AE0`, `0x80078B08`, `0x80078B10` and `0x80078B20`. The projectile/tether, hit-to-pull callback, victim control and release remain open. Smoke's routine passes `0x80078BBC` to the shared spear setup; trace this path before assuming Scorpion-identical behavior.
+- **Air Throw:** Omitted. Block press uses imperative handler `0x8004D104`, with height and spacing checks and a transfer to `0x8003FF30`. The host airborne capture, positioning and release path remain open.
+- **Presentation:** Smoke's ambient puffs and the rest of his donor-specific presentation remain open. MKMSZ Slide, Super Slide and Polar Blast serve as host abilities in the proof. Full stage and production-composition validation are Pending.
+
 ## Current milestone
 
 **Milestone 6 — next fighters: Rayden** (MKT fighter 24), started 2026-11-13 ([amendment 1](Fighter-Recompiler-Amendment-1): decisions and his power slots). Milestone 4 (Reptile) shipped as a product Fighter option (PRs #209, #210); its record follows below.

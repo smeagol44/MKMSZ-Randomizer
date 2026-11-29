@@ -356,7 +356,7 @@ For donor fighter assets, the stable generation contract is:
 
 Type-5 model records can share one physical pattern dictionary while carrying independent entropy-class widths/bases. That property is central to the later Sektor packing strategy: more entropy models can reduce stream cost without duplicating the entire physical pattern table.
 
-Lossless round-trip is the default contract. Some bounded proof builds deliberately selected a smaller codebook for supplemental source poses to stay within a known runtime footprint. Those approximations are proof-specific choices, not a relaxation of the Type-5 format itself.
+Lossless round-trip is the default contract. Some bounded proof builds deliberately selected a smaller codebook for supplemental source poses to stay within a known runtime footprint. Those approximations are proof-specific choices, not a relaxation of the Type-5 format itself. **Product exception (owner, 2026-11-29):** a fighter description may opt into `body.pattern_merge` (Cyber Smoke: 60), a one-pixel, close-colour, transparency-preserving merge of rare patterns before encoding (`body_build.merge_patterns`). The encoding still round-trips exactly to the merged frames; the merge itself is the approved approximation ([v20](Fighter-Recompiler-Status#cyber-smoke-stock-size-composition-proof-v20)).
 
 ## Fighter-resource storage and packing strategy
 
@@ -388,6 +388,8 @@ That makes the stock Type-5 region reusable for Sektor-generated content. This i
 The v54 packing proof established that multiple generated Type-5 model records may point to one physical 5-bpp dictionary. Its 152-frame composition used one shared dictionary with 16 entropy models. Later Run-repair proofs increased the model count while retaining one physical dictionary.
 
 This is the preferred packing direction when additional donor frames are required: optimize entropy grouping and shared-pattern reuse before enlarging the loaded fighter resource.
+
+The optional compact Type-5 build chooses up to three transparent pixels of left padding and one on top per frame to place similar pixels in the same 4×2 block phase. Increasing the anchor by the same amount preserves the actor-relative position of the opaque pixels in both facings. The packer bounds aligned width, height and decoded pixel count by the original corpus maxima. The emitted stream independently decodes to the padded buffer. The effect packer can then fill a reclaimed gap with any whole frames while keeping the script's original frame order. See the [Cyber Smoke v16 status](Fighter-Recompiler-Status#cyber-smoke-compact-randomizer-composition-v16) for measured savings and runtime status.
 
 ### Representative packing snapshots
 

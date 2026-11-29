@@ -10,6 +10,10 @@ Body fields:
 
 * ``donor``: ``fighter_id`` (MKT table index, 0..31) and ``name`` (the MKT name-table entry,
   checked against the donor ROM by :func:`check_donor`).
+* ``air_throw_floor_px`` (optional): host floor datum used to lower the donor Block-event
+  air throw. Its two animation scripts and release are read by the air-throw backend.
+* ``ambient_smoke_offset_px`` (optional): placement adjustment for the bounded smoke puff
+  effect, which is independent of SMRE.
 * ``body.slots``: host primary slots imported by the generic rule "host slot *i* takes MKT
   table 0 index *i*" (Wiki ``Fighter-Recompiler-Inventory``).
 * ``body.slot_sources`` (optional, computed layout only): host slot -> ``"table0:0xNN"`` or
@@ -51,6 +55,12 @@ Body fields:
 * ``body.colour``: colour depth and method. ``explicit`` gives the 32→16 index map and the
   32-entry palette (BGR555 words, hex); ``auto`` derives them from the donor palette (the
   reduction is milestone 1 work).
+* ``body.compact_type5`` (optional): align frames to share more Type-5 patterns in the
+  randomizer composition. A transparent border is paired with an equal anchor adjustment.
+* ``body.pattern_merge`` (optional, 1..255): near-lossless Type-5 recompression. A pattern
+  used by fewer frames is replaced by one that differs in one pixel, whose colours are at most
+  this RGB distance apart; transparency never changes (``body_build.merge_patterns``; Cyber
+  Smoke: 60, one ramp step, owner 2026-11-29).
 * ``body.common_animations``: the generic recipes in ``common_moves`` to apply.
 * ``body.layout`` (optional): explicit layout choices that replace the computed layout,
   used to keep an accepted fighter byte-identical (Sektor). ``slots`` gives, per body slot,
@@ -73,13 +83,14 @@ Body fields:
 * ``help`` (optional): the Power Ups help text per power slot (``fighter_import.fighter_help``).
 * ``specials`` (optional): move name -> lowering tuning for ``fighter_import.fighter_build``
   (owner calibrations such as offsets, facing, recovery, the per-move projectile limit,
-  stealth drain, effects, `face` (turn at the start), `skip` (step kinds left out), `air_control` (steer the closing drop),
+  stealth drain, effects, `trigger: run_with_block` for a private Run press command, `face` (turn at the start), `skip` (step kinds left out), `air_control` (steer the closing drop),
   `air_start` (the move may start in the air: MKT's command has no ground check; a sink falls to the
   floor first: Sektor's teleport uppercut), recovery
   `sleep_ticks`, hit window `strike_ticks` in donor ticks, `turn_back` (its `face` steps turn
   back instead: the reversed lightning), the
   torpedo carry's grab point `carry`: `dx_px`, `dy_px`; `projectile`: `impact_toward_px`,
-  the impact moved that many pixels toward the attacker; `strike_in_flight`, a homing
+  the impact moved that many pixels toward the attacker; `render_dy_px` moves the flight
+  sprite down without changing its collision placement; `strike_in_flight`, a homing
   projectile hits what it touches while it flies: Sektor's homing missile, owner 2026-11-27;
   MKT checks its strike only when it explodes), in the
   order the moves are built.
@@ -164,6 +175,9 @@ class Body:
     script_sounds: dict[int, int] = field(default_factory=dict)  # host primary slot -> donor ft_sound index
     loop_scripts: frozenset[int] = frozenset()  # secondary_scripts keys that end in the donor's loop
     reverse_scripts: frozenset[int] = frozenset()  # secondary_scripts keys played backwards
+    branch_scripts: frozenset[int] = frozenset()  # resolve fighter-ID branches in these scripts
+    compact_type5: bool = False
+    pattern_merge: int = 0  # max RGB distance of a one-pixel pattern merge (0: off)
 
 
 @dataclass(frozen=True)
@@ -184,6 +198,8 @@ class FighterDescription:
     remove_commands: tuple[str, ...] = ()
     smre: dict = field(default_factory=dict)  # move -> MKT command record VA (programs from SMRE)
     tiers: dict = field(default_factory=dict)  # kept power -> the power slot whose threshold it takes
+    air_throw_floor_px: int | None = None
+    ambient_smoke_offset_px: int | None = None
 
 
 def _int(value: Any, where: str, errors: list[str]) -> int | None:
@@ -254,6 +270,12 @@ def validate(data: Any) -> FighterDescription:
     if run_rate is not None and not 1 <= run_rate <= 8:
         errors.append("body.run.host_rate: 1..8")
 
+    compact_type5 = body_d.get("compact_type5", False)
+    if type(compact_type5) is not bool:
+        errors.append("body.compact_type5: expected a boolean")
+    pattern_merge = body_d.get("pattern_merge", 0)
+    if type(pattern_merge) is not int or not 0 <= pattern_merge <= 255:
+        errors.append("body.pattern_merge: expected an integer 0..255")
     colour_d = _get(body_d, "colour", dict, "body", errors) or {}
     depth = _int(colour_d.get("depth"), "body.colour.depth", errors)
     index_map = palette = None
@@ -438,6 +460,9 @@ def validate(data: Any) -> FighterDescription:
     if not isinstance(specials, dict) or any(m not in commands or not isinstance(v, dict) for m, v in specials.items()):
         errors.append("specials: move name (with a command) -> its lowering tuning")
         specials = {}
+    for move, tuning in specials.items():
+        if "trigger" in tuning and tuning["trigger"] != "run_with_block":
+            errors.append(f"specials.{move}.trigger: expected run_with_block")
     help_text = data.get("help", {})
     if help_text:
         from ..patches.power_order import POWER_NAMES
@@ -462,9 +487,17 @@ def validate(data: Any) -> FighterDescription:
             errors.append("outfit: {entries: body palette indices 1..15, own: 'red', 'green' or 'blue'}")
         else:
             outfit = {"entries": tuple(values), "own": own}  # type: ignore[misc]
+    air_throw_floor_px = data.get("air_throw_floor_px")
+    if air_throw_floor_px is not None and (type(air_throw_floor_px) is not int or not 0 <= air_throw_floor_px <= 255):
+        errors.append("air_throw_floor_px: expected an integer in 0..255")
+    ambient_smoke_offset_px = data.get("ambient_smoke_offset_px")
+    if ambient_smoke_offset_px is not None and (
+        type(ambient_smoke_offset_px) is not int or not -255 <= ambient_smoke_offset_px <= 255
+    ):
+        errors.append("ambient_smoke_offset_px: expected an integer in -255..255")
     unknown = set(data) - {"format", "id", "display_name", "title", "donor", "body", "legacy", "notes",
                            "commands", "remove_commands", "icons", "help", "costs", "specials", "smre", "tiers",
-                           "outfit"}  # fmt: skip
+                           "outfit", "air_throw_floor_px", "ambient_smoke_offset_px"}  # fmt: skip
     if unknown:
         errors.append(f"unknown keys: {', '.join(sorted(unknown))}")
     if errors:
@@ -472,9 +505,11 @@ def validate(data: Any) -> FighterDescription:
     return FighterDescription(
         id=fid, display_name=display, title=title, donor_fighter_id=donor_id, donor_name=donor_name,
         body=Body(tuple(slots), run_slot, run_rate, Colour(depth, method, index_map, palette), tuple(anims), layout, sources, phase_slots, secondary, new_scripts, script_sounds,
-                  frozenset(loop_scripts), frozenset(reverse_scripts)),
+                  frozenset(loop_scripts), frozenset(reverse_scripts), compact_type5=compact_type5,
+                  pattern_merge=pattern_merge),
         legacy=tuple(legacy), commands=dict(commands), remove_commands=tuple(remove), smre=smre,
         icons=icons, help=help_text, costs=costs, specials=specials, outfit=outfit, tiers=dict(tiers),
+        air_throw_floor_px=air_throw_floor_px, ambient_smoke_offset_px=ambient_smoke_offset_px,
     )  # fmt: skip
 
 

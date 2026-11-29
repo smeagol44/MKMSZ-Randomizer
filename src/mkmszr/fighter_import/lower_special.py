@@ -80,7 +80,6 @@ COSTS = {
 # Per-thousand random gate (Wiki Function-Registry): 0x8000 when a native random value modulo
 # 1000 is below a0. A sound step with ``random: k`` picks one of k donor sounds evenly (MKT
 # ``ft_sound(randu(k) + n)``, Rayden's torpedo start).
-F_RANDPER = 0x80016008
 F_TURN = 0x8003188C  # (actor): turn it around (face_opponent 0x80031EF0 calls it when needed)
 MOVEMENT_COST = 0  # movement abilities cost no Ice (owner rule, 2026-11-24; move program "movement")
 GRAB_COST = 2 * COSTS["ice_blast"]  # grabs cost twice Ice Blast's (owner rule, 2026-11-26; "grab")
@@ -608,7 +607,10 @@ def emit_action(a: Assembler, label: str, steps: list[dict[str, Any]], *, cost: 
                 cooldown: str | None = None, afterimage: str | None = None,
                 motions: dict[int, Motion] | None = None,
                 primary_scripts: dict[int, int] | None = None,
-                air_start: bool = False) -> list[tuple[str, bytes]]:  # fmt: skip
+                air_start: bool = False,
+                tether_pending: str | None = None,
+                sound_player: str = "play",
+                tether_reel: tuple[str, int] | None = None) -> list[tuple[str, bytes]]:  # fmt: skip
     """The action root for a move program (never returns). ``animations``: donor animation
     (table, slot) -> host secondary slot holding it, or ``("at", offset)`` for a body script
     without a table entry (selected by setting the cursor); ``child``: the projectile process
@@ -636,6 +638,8 @@ def emit_action(a: Assembler, label: str, steps: list[dict[str, Any]], *, cost: 
     in a body slot: Sektor's landing); ``air_start``: the move may start in the air (MKT's
     command has no ground check), so a sink first falls on its own curve to the floor and goes
     on from the curve tick it reached (Sektor's legacy teleport, runtime-confirmed v08).
+    ``tether_pending``: the projectile and victim's completion word, for a tether cast.
+    ``tether_reel``: the phase state prefix and optional body pose shown when pulling starts.
 
     Returns the strike records ``(label, 16 bytes)`` to place with :func:`emit_strike_data`.
 
@@ -995,19 +999,7 @@ def emit_action(a: Assembler, label: str, steps: list[dict[str, Any]], *, cost: 
                 choices = [fighter + k for k in range(int(step["sound"].get("random", 1)))]
                 if not sounds or any(n not in sounds for n in choices):
                     raise ValueError(f"{label}: fighter sound {choices} has no host event")
-                played = fresh("played")
-                for k, n in enumerate(choices[:-1]):  # one of k..: a per-thousand gate each
-                    other = fresh("other")
-                    a.li("a0", 1000 // (len(choices) - k))
-                    a.jal(F_RANDPER)
-                    a.andi("v0", "v0", 0xFFFF)
-                    a.li("t0", 0x8000)
-                    a.bne("v0", "t0", other)
-                    host.play_sound(a, sounds[n])
-                    a.beq("zero", "zero", played)
-                    a.label(other)
-                host.play_sound(a, sounds[choices[-1]])
-                a.label(played)
+                host.choose_sound(a, tuple(sounds[n] for n in choices), fresh("played"), sound_player)
                 host.load_controller(a)
             elif op == "projectile":
                 if child is None:
@@ -1015,7 +1007,10 @@ def emit_action(a: Assembler, label: str, steps: list[dict[str, Any]], *, cost: 
                 if helper is not None:  # the helper goes first: one type-4 object at a time
                     lp.emit_helper_handover(a, helper, fresh("handover"))
                     host.load_controller(a)
-                lp.emit_spawn(a, child, after=fresh("spawned"))
+                lp.emit_spawn(a, child, after=fresh("spawned"), pending=tether_pending)
+                if tether_pending is not None:
+                    lp.emit_tether_wait(a, tether_pending, fresh("tether"), reel=tether_reel)
+                    host.load_controller(a)
             elif op == "sleep":
                 sleep(int(step["ticks"]), step.get("_host_ticks"))
             elif op == "finish":

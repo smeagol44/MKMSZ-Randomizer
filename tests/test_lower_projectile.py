@@ -217,6 +217,128 @@ def test_host_kind_reaction_uses_the_stock_entry() -> None:
     assert lp.host_reaction("knockback_arc") is None
 
 
+@pytest.mark.parametrize(
+    "state, facing, flags, tracked, current_owner, drawn_world_x, expected",
+    [
+        (3, 0, 0x40, True, True, 100, 50),
+        (3, 0x10, 0x40, True, True, -100, 50),
+        (3, 0, 0x40, True, True, -100, 0),
+        (3, 0, 0x40, True, True, 700, 250),
+        (1, 0, 0x40, True, True, 100, 90),
+        (3, 0, 0x40, False, True, 100, 90),
+        (3, 0, 0x40, True, False, 100, 90),
+        (3, 0, 0x0, True, True, 100, 90),
+    ],
+)
+def test_tether_draw_clip_uses_frozen_endpoints_only_for_the_paused_tether(
+    state: int, facing: int, flags: int, tracked: bool, current_owner: bool,
+    drawn_world_x: int, expected: int,
+) -> None:
+    from mips_eval import Machine
+
+    from mkmszr.fighter_import import host
+    from mkmszr.fighter_import.mips import REG
+
+    base = 0xA0100000
+    a = Assembler(base)
+    lp.emit_tether_draw_clip(a, ("g0_",))
+    for label in ("g0_draw_actor", "g0_owner"):
+        a.label(label)
+        a.raw(0)
+    m = Machine(a.link(), base)
+    tip, owner, ctrl = 0x80200000, 0x80201000, 0x80202000
+    m.store(lp.GAME_STATE, state << 16)
+    m.store(host.PLAYER_CTRL, ctrl)
+    m.store(ctrl + host.CTRL_ACTOR, owner if current_owner else owner + 0x200)
+    m.store(a.labels["g0_owner"], owner)
+    m.store(a.labels["g0_draw_actor"], tip if tracked else 0)
+    m.store(tip + lp.ACTOR_FLAGS, facing << 16)
+    m.store(tip + 0x6C, 250)  # sprite width at +0x6E
+    m.store(tip + 0x70, lp.PROJECTILE_CLASS)  # actor class at +0x72
+    m.store(tip + lp.TETHER_LENGTH, (90 << 16) | 0x1122)
+    m.store(owner + 0x38, 2000 << 8)
+    m.store(tip + 0x38, (2000 + drawn_world_x) << 8)
+    m.store(owner + host.ACTOR_X, 2000 << 8)
+    m.store(tip + host.ACTOR_X, 2180 << 8)
+    m.regs[REG["s1"]], m.regs[REG["v0"]] = tip, flags | 1
+    m.regs[REG["ra"]] = lp.TETHER_DRAW_SITE + 8
+
+    stop = m.run(a.labels[lp.TETHER_DRAW_LABEL] & ~lp.KSEG1_TO_KSEG0)
+    assert (stop.kind, stop.target) == ("return", lp.TETHER_DRAW_SITE + 8)
+    assert m.regs[REG["v0"]] == flags
+    assert m.load(tip + lp.TETHER_LENGTH) == (expected << 16) | 0x1122
+
+
+def test_tether_reaction_holds_while_the_rope_is_tensioned() -> None:
+    from mips_eval import Machine
+
+    from mkmszr.fighter_import import host
+    from mkmszr.fighter_import.mips import REG
+
+    base = 0xA0100000
+    owner_ctrl, owner, victim_ctrl, victim = 0x80200000, 0x80201000, 0x80202000, 0x80203000
+    stack = 0x80204000
+    a = Assembler(base, cached_calls=True)
+    lp.emit_tether_reaction(a, "shot_", lp.Tether(250, 0x88888, 52, 32, tension_ticks=15))
+    m = Machine(a.link(), base)
+    m.store(host.PLAYER_CTRL, owner_ctrl)
+    m.store(host.CURRENT_CTRL, victim_ctrl)
+    m.store(owner_ctrl + host.CTRL_ACTOR, owner)
+    m.store(victim_ctrl + host.CTRL_ACTOR, victim)
+    m.store(owner_ctrl + lp.CTRL_HEALTH, 100 << 16)
+    m.store(victim + host.ACTOR_X, 200 << 8)
+    m.store(a.labels["shot_owner"], owner)
+    m.store(a.labels["shot_victim"], victim_ctrl)
+    m.store(stack + lp.TETHER_PREV_GAP, 0x7FFFFFFF)
+    m.regs[REG["sp"]] = stack
+    for remaining in (15, 1, 0):
+        m.store(a.labels["shot_tension"], remaining)
+        stop = m.run(a.labels["shot_reaction_pull"])
+        assert stop.kind == "call"
+        assert stop.target == (lp.F_SLEEP if remaining else host.F_WALL_DISTANCE)
+        assert m.load(victim + host.ACTOR_XVEL) == 0
+        if remaining == 0:
+            m.store(stack + 0x10, 100)
+            assert m.run(stop.resume).target == 0x8002B1EC
+            assert m.regs[REG["a1"]] == (-0x88888 & 0xFFFFFFFF)
+
+
+@pytest.mark.parametrize("victim,tension", [(0, 0), (0x80202000, 1), (0x80202000, 0)])
+def test_caster_shows_reel_pose_once_after_tension(victim: int, tension: int) -> None:
+    from mips_eval import Machine
+
+    from mkmszr.fighter_import import host
+    from mkmszr.fighter_import.mips import REG
+
+    base = 0xA0100000
+    caster_ctrl, caster, child, file_base = 0x80200000, 0x80201000, 0x80203000, 0x80204000
+    a = Assembler(base, cached_calls=True)
+    lp.emit_tether_wait(a, "shot_pending", "cast", reel=("shot_", 0x100))
+    for state in ("pending", "victim", "tension"):
+        a.label("shot_" + state)
+        a.raw(0)
+    m = Machine(a.link(), base)
+    m.store(lp.CONTROLLER_LIST, child)
+    m.store(child + 0x6D8, lp.PROJECTILE_CLASS << 16)
+    m.store(host.CURRENT_CTRL, caster_ctrl)
+    m.store(caster_ctrl + host.CTRL_ACTOR, caster)
+    m.store(caster + host.ACTOR_FILE_BASE, file_base)
+    m.store(a.labels["shot_pending"], child)
+    m.store(a.labels["shot_victim"], victim)
+    m.store(a.labels["shot_tension"], tension)
+
+    stop = m.run(base)
+    if victim and tension == 0:
+        assert stop.target == host.F_ANIM_ADVANCE
+        assert m.load(caster_ctrl + host.CTRL_SCRIPT_CURSOR) == file_base + 0x100
+        assert m.regs[REG["a0"]] == caster
+        stop = m.run(stop.resume)
+    else:
+        assert m.load(caster_ctrl + host.CTRL_SCRIPT_CURSOR) == 0
+    assert stop.target == lp.F_SLEEP
+    assert m.run(stop.resume).target == lp.F_SLEEP
+
+
 def test_homing_hunt_and_direction_match_the_legacy_model() -> None:
     """The generic homing flight's steering and direction code (SMRE's constants, Sektor proof
     v14) against the runtime-confirmed legacy model (actions.robo_tracker: rocket_hunt and
@@ -267,3 +389,86 @@ def test_homing_hunt_and_direction_match_the_legacy_model() -> None:
         m.regs[REG["ra"]] = 0x80000010
         assert m.run(a.labels["dir"]).kind == "return"
         assert m.regs[REG["v0"]] == trk.direction(vx, vy)
+
+
+@needs_mkt
+def test_tether_render_offset_changes_only_the_rope_anchors() -> None:
+    from mkmszr.fighter_import import generate
+
+    mkt = Path(MKT).read_bytes()
+    program, result, _ = generate.Generator(mkt, 14).program("spear", 0x800ABFB8)
+    assert not result.unknown
+    step = next(s for s in program["steps"] if s["op"] == "projectile")
+
+    original = bytearray()
+    lowered = bytearray()
+    art = lp.place_art(original, mkt, 14, step, None, 0x10000)
+    moved = lp.place_art(lowered, mkt, 14, step, None, 0x10000, render_dy_px=10)
+    assert art == moved
+
+    def word_at(at: int) -> int:
+        return int.from_bytes(original[at:at + 4], "big")
+
+    shapes = {word_at(art.flight_at), *(word_at(art.tension_at + 4 * i) for i in range(art.tension_ticks))}
+    for shape in shapes:
+        anchor_y = word_at(shape) + 10
+        before = int.from_bytes(original[anchor_y:anchor_y + 2], "big", signed=True)
+        assert lowered[anchor_y:anchor_y + 2] == (before - 10).to_bytes(2, "big", signed=True)
+        lowered[anchor_y:anchor_y + 2] = original[anchor_y:anchor_y + 2]
+    assert lowered == original
+
+
+@needs_mkt
+@pytest.mark.parametrize(("fighter", "record", "first_world_x"), [
+    (14, 0x800ABFB8, 14),
+    (18, 0x800AC640, 24),
+    (22, 0x800AC640, 24),
+])
+def test_tether_launch_starts_at_its_first_visible_sample(
+    fighter: int, record: int, first_world_x: int
+) -> None:
+    from mkmszr.fighter_import import generate
+
+    mkt = Path(MKT).read_bytes()
+    program, result, _ = generate.Generator(mkt, fighter).program("spear", record)
+    assert not result.unknown
+    step = next(s for s in program["steps"] if s["op"] == "projectile")
+    art = lp.ArtLayout(0x1000, 3, None, 0, 250, 16)
+    events = {"reel_0": 437, "reel_1": 453}
+    lowered = lp.lower(step, art, events, 0x23, b"")
+
+    assert lowered.dx == first_world_x
+    assert lowered.dy == step["offset"][1] * lp.UNITS_PER_PX
+    assert lowered.record == lp.strike_record(step["strike"], 0x23)
+    assert lowered.tether.reel_events == (437, 453)
+    assert lowered.tether.reel_sound_ticks == 2
+
+
+@needs_mkt
+@pytest.mark.parametrize("fighter,record,width", [(14, 0x800ABFB8, 250), (18, 0x800AC640, 226), (22, 0x800AC640, 226)])
+def test_tether_lifts_taut_art_and_its_vibration(fighter: int, record: int, width: int) -> None:
+    from mkmszr.fighter_import import generate
+
+    mkt = Path(MKT).read_bytes()
+    program, result, _ = generate.Generator(mkt, fighter).program("spear", record)
+    assert not result.unknown
+    step = next(s for s in program["steps"] if s["op"] == "projectile")
+    assert step["tether"]["reel_sound"] == {"after_ticks": 3, "sound": {"fighter": 0, "random": 2}}
+    spec = step["tether"]["tension"]
+    assert spec["reel_pose"] == {"table": 1, "slot": 9, "part": 2, "offset": 1}
+    assert lp.tension_poses(spec) == (0, *((-2, 0) * 6), 0, 0)
+    file = bytearray()
+    art = lp.place_art(file, mkt, fighter, step, None, 0x10000, render_dy_px=13)
+    assert (art.tension_width, art.tension_ticks) == (width, 15)
+
+    def word(at: int) -> int:
+        return int.from_bytes(file[at:at+4], "big")
+
+    poses = [word(art.tension_at + 4 * i) for i in range(art.tension_ticks)]
+    neutral, raised = word(poses[0]), word(poses[1])
+    assert poses == [poses[0], *([poses[1], poses[0]] * 6), poses[0], poses[0]]
+    assert word(neutral + 4) >> 16 == width
+    y = lambda desc: int.from_bytes(file[desc+10:desc+12], "big", signed=True)
+    assert y(raised) - y(neutral) == 2
+    assert word(art.tension_at + 4 * len(poses)) == 1
+    assert word(art.tension_at + 4 * (len(poses) + 1)) == art.tension_at + 4 * (len(poses) - 1)

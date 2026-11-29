@@ -38,6 +38,7 @@ def test_config_accepts_the_fighters_and_requires_classic_specials() -> None:
     assert RandomizerConfig().fighter == "sub-zero"
     assert RandomizerConfig(fighter="sektor").fighter == "sektor"
     assert RandomizerConfig(fighter="reptile").fighter == "reptile"
+    assert RandomizerConfig(fighter="cyber-smoke").fighter == "cyber-smoke"
     assert RandomizerConfig(fighter="reptile", outfit=OutfitConfig(mode="red")).fighter == "reptile"
     assert RandomizerConfig(fighter="rayden", outfit=OutfitConfig(mode="green")).fighter == "rayden"
     assert RandomizerConfig(fighter="sektor", outfit=OutfitConfig(mode="red")).fighter == "sektor"
@@ -55,6 +56,7 @@ def test_cli_fighter_option() -> None:
     assert parser.parse_args(["in.z64", "out.z64", "--fighter", "sektor"]).fighter == "sektor"
     assert parser.parse_args(["in.z64", "out.z64", "--fighter", "reptile"]).fighter == "reptile"
     assert parser.parse_args(["in.z64", "out.z64", "--fighter", "rayden"]).fighter == "rayden"
+    assert parser.parse_args(["in.z64", "out.z64", "--fighter", "cyber-smoke"]).fighter == "cyber-smoke"
     with pytest.raises(SystemExit):
         parser.parse_args(["in.z64", "out.z64", "--fighter", "kano"])
     with pytest.raises(SystemExit):
@@ -219,3 +221,40 @@ def test_cli_randomizer_off_is_a_vanilla_game_with_the_fighter(tmp_path: Path) -
     entry_1a = 0x000A5010 + 0x1A * 12
     assert rom[entry_1a : entry_1a + 8] == clean[entry_1a : entry_1a + 8]
 
+
+@needs_roms
+def test_cyber_smoke_cli_composition(tmp_path: Path) -> None:
+    """Composition proof v20 (2026-11-29): the near-lossless pattern merge (body.pattern_merge 60,
+    owner) and the puffs in the body tail bring his file 0x87 to the stock size, the product
+    budget (v16 was 0x4E444, d4dff835...)."""
+
+    from mkmszr.fighter_import import body_build, power_help
+    from mkmszr.patches.power_order import POWER_NAMES
+
+    output = tmp_path / "smoke.z64"
+    assert main([
+        CLEAN, str(output), "--mkt-rom", DONOR, "--seed", "SMOKE-COMPOSITION-1",
+        "--edition-name", "SMOKE", "--fighter", "cyber-smoke", "--debug-all-keys",
+    ]) == 0
+    rom = output.read_bytes()
+    assert hashlib.sha256(rom).hexdigest() == "e624b3da5790f04c1db52576cbdbb332b9acb0ac95997f848ea76bcb28607306"
+    start = fs._be32(rom, body_build.FILE_TABLE_87)
+    end = fs._be32(rom, body_build.FILE_TABLE_87 + 4)
+    assert end - start <= body_build.PRODUCT_END
+    help_text = dict(zip(POWER_NAMES, power_help.read_help(rom), strict=True))
+    assert help_text["ice-blast"][0] == ("SPEAR",)
+    assert help_text["directional-ice"][0] == ("TELEPORT UPPERCUT",)
+    assert help_text["freeze-on-contact"][0] == ("INVISIBILITY",)
+
+
+@needs_roms
+def test_product_refuses_a_fighter_file_over_its_budget(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The stage arena is unchecked: production() refuses a fighter file over the product
+    budget (the stock size; 2026-11-29)."""
+
+    from mkmszr.fighter_import import body_build
+    from mkmszr.fighter_import import fighter_build as fb
+
+    monkeypatch.setattr(body_build, "PRODUCT_END", body_build.FILE87_SIZE - 4)
+    with pytest.raises(fb.BuildError, match="exceeds the product budget"):
+        fb.production(Path(CLEAN).read_bytes(), Path(DONOR).read_bytes(), "reptile")
