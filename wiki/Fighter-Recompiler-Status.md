@@ -2,6 +2,16 @@
 
 > **Scope:** living progress page for the fixed [Fighter recompiler plan](Fighter-Recompiler-Plan). It records the current milestone, the task list and acceptance checklist agreed when each milestone starts, debt, owner decisions and baseline identities. Update it in the same PR as the work it records. The plan itself is not edited here.
 
+## Cyber Smoke Inventory isolation proof v19
+
+**V18 runtime report, bounded (owner).** Opening Inventory hangs. The owner also observed corrupted scenery on the route that switches boxes from gameplay before opening Inventory. The supplied image shows the corruption. The exact transition that first corrupts the v18 run is Pending.
+
+**Static-confirmed on the earlier v17 Wind capture.** Its post-resume arena cursor `0x8028F958` leaves `0x1038` bytes to the native limit `0x80290990`. The rich renderer's first load, `0x80074318 → 0x8006643C`, asks for `0x1200` payload bytes plus an eight-byte arena header. With that cursor it writes the HUD data from `0x8028F960` through `0x80290B5F` and puts the new arena header at `0x80290B60`. This would cover the floor count at `0x80290998`. The v18 cursor at Inventory entry remains unobserved. Stock Inventory also runs the Controller Pak routine before the first draw (JAL at `0x800735D8`) and again on exit (`0x80073BA8`). The gameplay box-swap routine was evaluated with Left and Right seeded into the earlier capture, after checking its emitted opcodes against v18. Both directions updated input, box state and item slots and left the arena cursor and floor count intact. That bounded evaluation stops at the return to the native input handler.
+
+**V19 is an isolation proof.** It restores stock Inventory row, preview, paper and status drawing at ROM `0x73C98`, `0x74E68`, `[0x74EB8,0x74FA8)`, `0x759E0` and `0x75B88`. This disconnects the rich renderer's lazy allocation. A byte comparison confirms that v18's gameplay and menu box handlers, fighter payload, stage resources and Pak stack patch are identical in v19. Item names, portraits and progress presentation use stock rendering for this experiment. In a fresh Wind entry, check Inventory open/close, then on a separate fresh entry use the gameplay box shortcut and observe the level before opening Inventory. Record the first failing action and exact ROM identity. Runtime verification is Pending.
+
+Build from exact v18 with `Experimental/FighterRecompilerProofs/MKMSZR_build_cyber-smoke-inventory-isolation_proof_v19.py`. SHA-256 `9c17808e06465df7c90ca318a914945d240d300bbece19f86fef4eac35c31a40`, CRC1/CRC2 `BE039C4D / 0C64790D`.
+
 ## Cyber Smoke Pause stack proof v18
 
 **Cause confirmed for the Wind floor corruption. Fix runtime validation pending.** The supplied `brokenwindstage.state` is Mupen64Plus state format `0x00010900` and records v17 ROM MD5 `166F8DA3AAF051B666B47D5918D30901`. State SHA-256 `4c0658a4968bb9e619de237b3f02c05aaf77b67457d7a8adb9807988e99210c4`. The capture is Wind, checkpoint 1, after resume. Live code matches the v17 stock scheduler call.
