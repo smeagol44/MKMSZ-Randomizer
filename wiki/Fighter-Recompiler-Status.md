@@ -2,6 +2,12 @@
 
 > **Scope:** living progress page for the fixed [Fighter recompiler plan](Fighter-Recompiler-Plan). It records the current milestone, the task list and acceptance checklist agreed when each milestone starts, debt, owner decisions and baseline identities. Update it in the same PR as the work it records. The plan itself is not edited here.
 
+## Cyber Smoke proof v08
+
+**Implementation-confirmed, manual validation Pending.** The owner noticed the spear began pulling on the first hit. MKT selects its taut rope on contact and waits 30 donor ticks before giving the victim its pull callback. SMRE reads the taut descriptor and the shake and wait schedule from MKT's shared reel. The proof shows the straight rope on a successful grounded capture, plays the six small vertical shakes and holds the victim stationary for all 15 host updates (about half a second), then starts the existing pull. The rope's last taut pose remains through the pull. The vibration moves the rope sprite; the victim stays at its capture position before reeling.
+
+The proof carries v07's invisibility fire and v06's paused crop. Use **Back, Back + Low Punch** on the ground. Build with `--version 8`. SHA-256 `cad66dbaf3559cc7b00853b05fb05946dad841705cd20aae28f9fb636b70822e`, CRC1/CRC2 `72D26487 / 7A7225AF`. Exact v06 and v07 ROMs still reproduce with their version flags.
+
 ## Cyber Smoke proof v07
 
 **Implementation-confirmed, manual validation Pending.** Hold **Block**, tap **Up, Up**, then press **Run** on the ground. Smoke now spawns the same fire as Reptile. His MKT cast calls effect `0x1E` at `0x80074CD8`. The proof uses the existing Reptile asset recipe with all nine frames, the original converted palette, two host updates per frame, and the same foot offset `0x71`. The v06 spear and stealth timer carry forward. SHA-256 `aca09764a67baaf072418d9a5641d10a687abdc0fc659d56a2842fb57425a4bc`, CRC1/CRC2 `72D264C5 / 670BE9BA`.

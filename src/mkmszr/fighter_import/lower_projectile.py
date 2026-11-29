@@ -28,6 +28,7 @@ from . import effects, host, physics, sound
 from .body_build import Donor
 from .mips import Assembler
 from .mipsdis import decode
+from .mkt_fighter import MktRom
 from .script import MKT
 
 # Host routines and data (Static-confirmed; Wiki Function-Registry)
@@ -345,6 +346,19 @@ class ArtLayout:
     helper_at: int = 0
     # A homing projectile's direction parts (MKT point_rocket): each part's looping script
     direction_at: tuple[int, ...] = ()
+    tension_at: int = 0
+    tension_ticks: int = 0
+    tension_width: int = 0
+
+
+def tension_poses(spec: dict[str, Any]) -> tuple[int, ...]:
+    """Sample the donor's vertical offsets at the host's gameplay cadence."""
+    lead, step, cycles, windup = (_int(spec[k]) for k in ("lead_ticks", "step_ticks", "cycles", "windup_ticks"))
+    if min(lead, step, cycles, windup) <= 0:
+        raise ValueError("tether tension must have positive times")
+    pair = [_int(spec["dy_px"])] * step + [0] * step
+    donor_track = [0] * lead + pair * cycles + [0] * windup
+    return tuple(donor_track[::physics.DONOR_HZ // physics.HOST_HZ])
 
 
 def place_art(
@@ -428,6 +442,20 @@ def place_art(
         helper_rels = [r for r in dict.fromkeys(helper.frames) if ("flight", r) not in keys]
         frames += [_frame(donor, r, 0) for r in helper_rels]
         keys += [("flight", r) for r in helper_rels]
+    poses: tuple[int, ...] = ()
+    tension_width = 0
+    if tension := step.get("tether", {}).get("tension"):
+        poses = tension_poses(tension)
+        bind = tension["art"]
+        descriptors = donor_part(donor, bind).frames
+        index = _int(bind["index"])
+        if not 0 <= index < len(descriptors):
+            raise ValueError("tether tension descriptor is outside its donor part")
+        taut = effects.heap_descriptor_frame(MktRom(mkt).heap_bytes(donor_id), descriptors[index], donor.dictionary)
+        tension_width = taut.width
+        for dy in dict.fromkeys(poses):
+            keys.append(("tension", dy))
+            frames.append(replace(taut, anchor_x=taut.width, anchor_y=taut.anchor_y - render_dy_px - dy))
     art = effects.EffectArt(tuple(frames), tuple(colours), compressed=True)
     placed = effects.layout(art, (cursor + 3) & ~3)
     put(bytes(placed.offset - cursor) + placed.data)
@@ -458,6 +486,11 @@ def place_art(
         at_ = cursor
         script([shape["flight", r] for r in part.frames for _ in range(rate)] + [1, at_ + 4 * part.loop_from * rate])
         direction_at.append(at_)
+    tension_at = 0
+    if poses:
+        tension_at = cursor
+        # Keep the settled taut frame selected throughout the pull.
+        script([shape["tension", dy] for dy in poses] + [1, tension_at + 4 * (len(poses) - 1)])
     impact_ticks = 0
     entries = [(slots[0] if slots else 0, flight_at)]
     if impact is not None:
@@ -497,11 +530,12 @@ def place_art(
             raise ValueError(f"table-1 slot 0x{slot:X} is not empty")
         file87[off : off + 4] = where.to_bytes(4, "big")
     w, h = art.slot_size
-    if helper is None and not virtual and not direction_at:
+    if helper is None and not virtual and not direction_at and not poses:
         return ArtLayout(placed.offset, flight_slot, impact_slot, impact_ticks, w, h)
     return ArtLayout(placed.offset, flight_slot, impact_slot, impact_ticks, w, h,
                      helper_slot, helper.start if helper else 0, len(helper.frames) if helper else 0,
-                     virtual, flight_at, impact_at if impact else 0, helper_at, tuple(direction_at))  # fmt: skip
+                     virtual, flight_at, impact_at if impact else 0, helper_at, tuple(direction_at),
+                     tension_at, len(poses), tension_width)  # fmt: skip
 
 
 # ---- sounds, strike and reaction --------------------------------------------------------------
@@ -588,6 +622,7 @@ class Tether:
     pull_speed: int  # host velocity encoding
     stop_px: int
     daze_ticks: int  # host ticks
+    tension_ticks: int = 0  # host updates before movement starts
 
 
 @dataclass(frozen=True)
@@ -732,7 +767,8 @@ def lower(
         pull_speed = _int(spec["pull_speed"])
         tether = Tether(_int(spec["reach_px"]),
                         physics.fold_donor_speeds(pull_speed, pull_speed, lambda d: d, UNITS_PER_PX)[0],
-                        _int(spec["stop_px"]), max(1, (_int(spec["daze_ticks"]) + 1) // 2))
+                        _int(spec["stop_px"]), max(1, (_int(spec["daze_ticks"]) + 1) // 2),
+                        art.tension_ticks)
     return Lowered(
         art, speed, dx, dy, record, words,
         events.get("hum"), _int(step.get("hum", {}).get("every", 0)), events.get("impact"),
@@ -1070,7 +1106,7 @@ def emit_process(a: Assembler, p: Lowered, child: str = "projectile", player: st
         a.beq("zero", "zero", prefix + "done")
     a.label(prefix + "on_contact")
     if p.tether is not None:
-        emit_tether_contact(a, prefix, data, p.tether)
+        emit_tether_contact(a, prefix, data, p.art, p.tether)
     if p.impact_event is not None:
         host.play_sound(a, p.impact_event, player)
     if p.impact_effect is not None:  # at the projectile (MKT rocket_explode_fx)
@@ -1708,12 +1744,19 @@ def _emit_tether_span(a: Assembler, tag: str, x: int) -> None:
     a.sra("t0", "t0", 9)  # native renderer distance: (whole world units / 2)
 
 
-def emit_tether_length(a: Assembler, tag: str, data: str, tether: Tether, done: str) -> None:
+def emit_tether_length(
+    a: Assembler, tag: str, data: str, tether: Tether, done: str, *, draw_width: int = 0,
+) -> None:
     """Clip the rope and apply the flight/reel limit using live coordinates."""
     _tether_owner(a, data, done)
     _emit_tether_span(a, tag, host.ACTOR_X)
     a.slti("t1", "t0", tether.reach_px)
     a.beqz("t1", done)
+    if 0 < draw_width < tether.reach_px:
+        a.slti("t1", "t0", draw_width)
+        a.bnez("t1", tag + "_store")
+        a.li("t0", draw_width)
+        a.label(tag + "_store")
     a.sh("t0", TETHER_LENGTH, "s1")
 
 
@@ -1761,7 +1804,7 @@ def emit_tether_draw_clip(a: Assembler, tethers: tuple[str, ...]) -> None:
     a.nop()
 
 
-def emit_tether_contact(a: Assembler, prefix: str, data: str, tether: Tether) -> None:
+def emit_tether_contact(a: Assembler, prefix: str, data: str, art: ArtLayout, tether: Tether) -> None:
     """Follow the actual collision victim through the reel. A block or miss clears the rope."""
     done = prefix + "done"
     host.load_controller(a)
@@ -1781,7 +1824,12 @@ def emit_tether_contact(a: Assembler, prefix: str, data: str, tether: Tether) ->
     a.bltz("t0", done)
     a.la("t0", data + "victim")
     a.sw("s5", 0, "t0")
-    a.li("s7", TETHER_PULL_LIMIT + 2)  # the victim can start a scheduler pass later
+    if tether.tension_ticks:
+        a.la("t0", data + "tension")
+        a.li("t1", tether.tension_ticks)
+        a.sw("t1", 0, "t0")
+        host.set_cursor(a, art.tension_at)
+    a.li("s7", TETHER_PULL_LIMIT + 2 + tether.tension_ticks)  # the victim can start a pass later
     a.label(prefix + "reel")
     a.move("a0", "s6")
     a.li("a1", 0xFFFF)
@@ -1803,11 +1851,18 @@ def emit_tether_contact(a: Assembler, prefix: str, data: str, tether: Tether) ->
     for field in (host.ACTOR_PATH, host.ACTOR_PATH_PARAM, host.ACTOR_X, host.ACTOR_Z):
         a.lw("t0", field, "t4")
         a.sw("t0", field, "s1")
-    emit_tether_length(a, prefix + "reel_span", data, tether, prefix + "reel_done")
+    emit_tether_length(a, prefix + "reel_span", data, tether, prefix + "reel_done", draw_width=art.tension_width)
     a.move("a0", "s1")
     a.jal(F_ADVANCE)
     a.li("a0", 1)
     a.jal(F_SLEEP)
+    if tether.tension_ticks:
+        a.la("t0", data + "tension")
+        a.lw("t1", 0, "t0")
+        a.beqz("t1", prefix + "reel_count")
+        a.addiu("t1", "t1", -1)
+        a.sw("t1", 0, "t0")
+        a.label(prefix + "reel_count")
     a.addiu("s7", "s7", -1)
     a.bnez("s7", prefix + "reel")
     a.label(prefix + "reel_done")
@@ -1872,6 +1927,13 @@ def emit_tether_reaction(a: Assembler, data: str, tether: Tether) -> None:
     a.lw("t0", host.ACTOR_PATH, "t3")
     a.lw("t1", host.ACTOR_PATH, "s1")
     a.bne("t0", "t1", label + "_out")
+    if tether.tension_ticks:
+        a.la("t0", data + "tension")
+        a.lw("t1", 0, "t0")
+        a.beqz("t1", label + "_measure_gap")
+        host.sleep_tick(a)
+        a.beq("zero", "zero", label + "_pull")
+        a.label(label + "_measure_gap")
     a.lw("t0", host.ACTOR_X, "t3")
     a.lw("t1", host.ACTOR_X, "s1")
     a.subu("s3", "t0", "t1")
@@ -1947,6 +2009,9 @@ def emit_tether_reaction(a: Assembler, data: str, tether: Tether) -> None:
     a.raw(0)
     a.label(data + "draw_actor")
     a.raw(0)
+    if tether.tension_ticks:
+        a.label(data + "tension")
+        a.raw(0)
 
 
 # ---- homing (MKT rocket2_proc: Sektor's homing missile) -----------------------------------------

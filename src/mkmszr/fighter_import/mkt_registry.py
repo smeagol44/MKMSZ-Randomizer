@@ -54,6 +54,8 @@ REGISTRY: dict[int, MktRoutine] = {
                    "spear collision and rope length loop"),
     0x80078E80: _e("tether_contact", "", "spear contact, victim handoff and owner follow-up"),
     0x80079104: _e("tether_reel", "", "spear reel and second victim handoff"),
+    0x8007968C: _e("tether_shake", "a0 = signed y offset",
+                   "move the taut rope and victim vertically, then sleep"),
     0x800796E0: _e("tether_pull", "", "victim moves toward owner, then stays dizzy"),
 
     # -- grabs (SMRE step 2) ------------------------------------------------------------------

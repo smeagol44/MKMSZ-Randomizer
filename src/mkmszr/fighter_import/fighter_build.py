@@ -421,6 +421,8 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
         proj = next((s for s in steps if s["op"] == "projectile"), None)
         if proj is not None:
             ptune = tune.get("projectile", {})
+            if ptune.get("legacy_tether_contact") and "tether" in proj:
+                proj = dict(proj, tether={k: v for k, v in proj["tether"].items() if k != "tension"})
             if "offset_px" in ptune:
                 proj = dict(proj, offset=[_int(v) for v in ptune["offset_px"]])
             if ptune.get("box") == "centre_on_art":

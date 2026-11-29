@@ -269,6 +269,40 @@ def test_tether_draw_clip_uses_frozen_endpoints_only_for_the_paused_tether(
     assert m.load(tip + lp.TETHER_LENGTH) == (expected << 16) | 0x1122
 
 
+def test_tether_reaction_holds_while_the_rope_is_tensioned() -> None:
+    from mips_eval import Machine
+
+    from mkmszr.fighter_import import host
+    from mkmszr.fighter_import.mips import REG
+
+    base = 0xA0100000
+    owner_ctrl, owner, victim_ctrl, victim = 0x80200000, 0x80201000, 0x80202000, 0x80203000
+    stack = 0x80204000
+    a = Assembler(base, cached_calls=True)
+    lp.emit_tether_reaction(a, "shot_", lp.Tether(250, 0x88888, 52, 32, tension_ticks=15))
+    m = Machine(a.link(), base)
+    m.store(host.PLAYER_CTRL, owner_ctrl)
+    m.store(host.CURRENT_CTRL, victim_ctrl)
+    m.store(owner_ctrl + host.CTRL_ACTOR, owner)
+    m.store(victim_ctrl + host.CTRL_ACTOR, victim)
+    m.store(owner_ctrl + lp.CTRL_HEALTH, 100 << 16)
+    m.store(victim + host.ACTOR_X, 200 << 8)
+    m.store(a.labels["shot_owner"], owner)
+    m.store(a.labels["shot_victim"], victim_ctrl)
+    m.store(stack + lp.TETHER_PREV_GAP, 0x7FFFFFFF)
+    m.regs[REG["sp"]] = stack
+    for remaining in (15, 1, 0):
+        m.store(a.labels["shot_tension"], remaining)
+        stop = m.run(a.labels["shot_reaction_pull"])
+        assert stop.kind == "call"
+        assert stop.target == (lp.F_SLEEP if remaining else host.F_WALL_DISTANCE)
+        assert m.load(victim + host.ACTOR_XVEL) == 0
+        if remaining == 0:
+            m.store(stack + 0x10, 100)
+            assert m.run(stop.resume).target == 0x8002B1EC
+            assert m.regs[REG["a1"]] == (-0x88888 & 0xFFFFFFFF)
+
+
 def test_homing_hunt_and_direction_match_the_legacy_model() -> None:
     """The generic homing flight's steering and direction code (SMRE's constants, Sektor proof
     v14) against the runtime-confirmed legacy model (actions.robo_tracker: rocket_hunt and
@@ -322,7 +356,7 @@ def test_homing_hunt_and_direction_match_the_legacy_model() -> None:
 
 
 @needs_mkt
-def test_tether_render_offset_changes_only_the_flight_anchor() -> None:
+def test_tether_render_offset_changes_only_the_rope_anchors() -> None:
     from mkmszr.fighter_import import generate
 
     mkt = Path(MKT).read_bytes()
@@ -339,11 +373,12 @@ def test_tether_render_offset_changes_only_the_flight_anchor() -> None:
     def word_at(at: int) -> int:
         return int.from_bytes(original[at:at + 4], "big")
 
-    descriptor = word_at(word_at(art.flight_at))
-    anchor_y = descriptor + 10
-    assert original[anchor_y:anchor_y + 2] == bytes(2)
-    assert lowered[anchor_y:anchor_y + 2] == (-10).to_bytes(2, "big", signed=True)
-    lowered[anchor_y:anchor_y + 2] = original[anchor_y:anchor_y + 2]
+    shapes = {word_at(art.flight_at), *(word_at(art.tension_at + 4 * i) for i in range(art.tension_ticks))}
+    for shape in shapes:
+        anchor_y = word_at(shape) + 10
+        before = int.from_bytes(original[anchor_y:anchor_y + 2], "big", signed=True)
+        assert lowered[anchor_y:anchor_y + 2] == (before - 10).to_bytes(2, "big", signed=True)
+        lowered[anchor_y:anchor_y + 2] = original[anchor_y:anchor_y + 2]
     assert lowered == original
 
 
@@ -368,3 +403,31 @@ def test_tether_launch_starts_at_its_first_visible_sample(
     assert lowered.dx == first_world_x
     assert lowered.dy == step["offset"][1] * lp.UNITS_PER_PX
     assert lowered.record == lp.strike_record(step["strike"], 0x23)
+
+
+@needs_mkt
+@pytest.mark.parametrize("fighter,record,width", [(14, 0x800ABFB8, 250), (18, 0x800AC640, 226), (22, 0x800AC640, 226)])
+def test_tether_lifts_taut_art_and_its_vibration(fighter: int, record: int, width: int) -> None:
+    from mkmszr.fighter_import import generate
+
+    mkt = Path(MKT).read_bytes()
+    program, result, _ = generate.Generator(mkt, fighter).program("spear", record)
+    assert not result.unknown
+    step = next(s for s in program["steps"] if s["op"] == "projectile")
+    spec = step["tether"]["tension"]
+    assert lp.tension_poses(spec) == (0, *((-2, 0) * 6), 0, 0)
+    file = bytearray()
+    art = lp.place_art(file, mkt, fighter, step, None, 0x10000, render_dy_px=13)
+    assert (art.tension_width, art.tension_ticks) == (width, 15)
+
+    def word(at: int) -> int:
+        return int.from_bytes(file[at:at+4], "big")
+
+    poses = [word(art.tension_at + 4 * i) for i in range(art.tension_ticks)]
+    neutral, raised = word(poses[0]), word(poses[1])
+    assert poses == [poses[0], *([poses[1], poses[0]] * 6), poses[0], poses[0]]
+    assert word(neutral + 4) >> 16 == width
+    y = lambda desc: int.from_bytes(file[desc+10:desc+12], "big", signed=True)
+    assert y(raised) - y(neutral) == 2
+    assert word(art.tension_at + 4 * len(poses)) == 1
+    assert word(art.tension_at + 4 * (len(poses) + 1)) == art.tension_at + 4 * (len(poses) - 1)

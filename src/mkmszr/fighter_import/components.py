@@ -227,9 +227,20 @@ def _check_value(kind: str, value: Any, where: str, errors: list[str]) -> None:
              for b in value), "checks are [{box, after}]")  # fmt: skip
     elif kind == "tether":
         keys = {"reach_px", "pull_speed", "stop_px", "daze_ticks"}
-        need(isinstance(value, dict) and set(value) == keys
+        need(isinstance(value, dict) and set(value) - {"tension"} == keys
              and all((_int(value[k]) or 0) > 0 for k in keys),
              "tether needs positive reach_px, pull_speed, stop_px and daze_ticks")
+        if isinstance(value, dict) and "tension" in value:
+            tension = value["tension"]
+            times = {"lead_ticks", "step_ticks", "cycles", "windup_ticks"}
+            valid = isinstance(tension, dict) and set(tension) == times | {"art", "dy_px"}
+            need(valid, "tension needs art, dy_px, lead_ticks, step_ticks, cycles and windup_ticks")
+            if valid:
+                art = tension["art"]
+                need(isinstance(art, dict) and set(art) == {"table", "slot", "part", "index"}
+                     and all(_int(art[k]) is not None for k in art), "invalid tension descriptor")
+                need(all((_int(tension[k]) or 0) > 0 for k in times) and bool(_int(tension["dy_px"])),
+                     "tension needs positive times and a nonzero y offset")
     elif kind == "wrap":
         need(isinstance(value, dict) and set(value) == {"cooldown"} and _int(value["cooldown"]) is not None,
              "wrap is {cooldown}")  # fmt: skip

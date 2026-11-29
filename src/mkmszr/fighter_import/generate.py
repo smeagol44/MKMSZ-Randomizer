@@ -1356,6 +1356,44 @@ def _object_here(w: _Walk, c: dc.Call, a: list) -> list[dict]:
     return []
 
 
+def _tether_tension(rom: bytes, reel: int, release: reading.Call) -> dict[str, Any]:
+    """Read the taut descriptor, repeat count and waits before the reel transfers the victim."""
+    routine = reading.read(rom, reel)
+    before = [call for call in routine.calls if call.pc < release.pc]
+    select = next(call for call in before if call.name == "get_char_ani")
+    part = next(call for call in before if call.name == "find_part")
+    bind = next(call for call in before if call.target == 0x8000E61C)
+    # The reel reads the descriptor from the animation cursor after adding a byte offset.
+    code = routine.insns
+    (frame_offset,) = [
+        step.imm for load, step, store in zip(code, code[1:], code[2:], strict=False)
+        if part.pc < load.pc < bind.pc and load.op == "lw" and load.imm == 0x41C
+        and step.op == "addiu" and step.rs == load.rt
+        and store.op == "sw" and store.imm == load.imm and store.rt == step.rt
+    ]
+    down, up = [call for call in before if call.name == "tether_shake"]
+    loop = next(ins for ins in code if ins.pc > up.pc and ins.op == "bne" and ins.target == down.pc)
+    if loop.rt != 0 or not any(ins.op == "addiu" and ins.rs == ins.rt == loop.rs and ins.imm == -1
+                               for ins in code if up.pc < ins.pc < loop.pc):
+        raise ValueError("unrecognized tether shake loop")
+    initial = next(ins for ins in reversed(code) if ins.pc < down.pc
+                   and ins.op == "addiu" and ins.rt == loop.rs and ins.rs == 0)
+    lead, windup = [call for call in before if call.name == "process_sleep"]
+    (step,) = [call for call in reading.read(rom, down.target).calls if call.name == "process_sleep"]
+    values = (frame_offset, *select.args[:2], part.args[0], down.args[0], up.args[0],
+              initial.imm, lead.args[0], windup.args[0], step.args[0])
+    if any(value is None for value in values) or frame_offset < 0 or frame_offset % 4:
+        raise ValueError("missing tether tension parameter")
+    dy = (down.args[0] ^ 0x80000000) - 0x80000000
+    if dy == 0 or (down.args[0] + up.args[0]) & 0xFFFFFFFF or not lead.pc < down.pc < up.pc < windup.pc:
+        raise ValueError("unrecognized tether shake offsets")
+    return {
+        "art": {"table": select.args[0], "slot": select.args[1], "part": part.args[0], "index": frame_offset // 4},
+        "lead_ticks": lead.args[0], "dy_px": dy, "step_ticks": step.args[0],
+        "cycles": initial.imm, "windup_ticks": windup.args[0],
+    }
+
+
 def _tether(w: _Walk, c: dc.Call, args: list) -> list[dict]:
     """Lift the shared tether routine from its caller, child, hit and release callbacks.
 
@@ -1425,7 +1463,7 @@ def _tether(w: _Walk, c: dc.Call, args: list) -> list[dict]:
         shape = donor.parts(frames[0])[0]
         palette = donor.m32(shape + 12)
         hold = {"reach_px": reach, "pull_speed": pull_speed.args[2], "stop_px": stop.imm,
-                "daze_ticks": timer.value.const()}
+                "daze_ticks": timer.value.const(), "tension": _tether_tension(rom, reel.args[1], release)}
         strike_va = w.gen.word(w.gen.word(STRIKE_TABLE + 4 * w.gen.fighter) + 4 * check.args[1])
     except (AttributeError, IndexError, StopIteration, TypeError, ValueError) as exc:
         w.unknown(f"0x{c.pc:08X}: tether sequence: {exc}")

@@ -84,7 +84,7 @@ def build(
     if hashlib.sha256(clean).hexdigest() != proof_harness.v01.CLEAN_SHA256:
         raise ValueError("Expected the clean MKMSZ USA Rev. 0 ROM")
     fighter = description.load("cyber-smoke")
-    if version in (6, 7):
+    if version in (6, 7, 8):
         # Select the donor command and route it to Ice Blast in the disposable proof.
         # SMRE reads the move from MKT, including the child callback and strike.
         fighter = replace(
@@ -93,23 +93,25 @@ def build(
             commands={**fighter.commands, "spear": "ice_blast"},
             specials={
                 **fighter.specials,
-                "spear": {"donor_ticks": 2, "projectile": {"render_dy_px": 13}},
+                "spear": {"donor_ticks": 2, "projectile": {
+                    "render_dy_px": 13, "legacy_tether_contact": version < 8,
+                }},
             },
             remove_commands=tuple(power for power in fighter.remove_commands if power != "ice_blast"),
         )
     elif version != 1:
         raise ValueError("Unknown Cyber Smoke proof version")
     invisibility = fighter.specials["invisibility"]
-    if version == 7:
+    if version >= 7:
         fire = description.load("reptile").specials["invisibility"]["effects"]
         invisibility = {**invisibility, "skip": [], "effects": fire}
     fighter = replace(fighter, specials={**fighter.specials, "invisibility": invisibility})
     built = fighter_build.build(
-        clean, mkt, "cyber-smoke", description=fighter, allow_extended_effects=version == 7,
+        clean, mkt, "cyber-smoke", description=fighter, allow_extended_effects=version >= 7,
     )
     if version >= 6 and built.report["smre"]["spear"]["unknown"]:
         raise ValueError(f"SMRE did not resolve the tether: {built.report['smre']['spear']['unknown']}")
-    if version == 7:
+    if version >= 7:
         built.report["air_throw_donor"] = air_throw.read(mkt, fighter.donor_fighter_id)
     rom = bytearray(built.rom)
     install_run_invisibility(rom, clean, built)
@@ -126,7 +128,7 @@ def main() -> None:
     parser.add_argument("clean", type=Path)
     parser.add_argument("mkt", type=Path)
     parser.add_argument("-o", "--output", type=Path, required=True)
-    parser.add_argument("--version", type=int, choices=(1, 6, 7), default=1)
+    parser.add_argument("--version", type=int, choices=(1, 6, 7, 8), default=1)
     args = parser.parse_args()
     if args.output.resolve() in {args.clean.resolve(), args.mkt.resolve()}:
         parser.error("Choose a separate output path")
