@@ -55,6 +55,8 @@ Body fields:
 * ``body.colour``: colour depth and method. ``explicit`` gives the 32→16 index map and the
   32-entry palette (BGR555 words, hex); ``auto`` derives them from the donor palette (the
   reduction is milestone 1 work).
+* ``body.compact_type5`` (optional): align frames to share more Type-5 patterns in the
+  randomizer composition. A transparent border is paired with an equal anchor adjustment.
 * ``body.common_animations``: the generic recipes in ``common_moves`` to apply.
 * ``body.layout`` (optional): explicit layout choices that replace the computed layout,
   used to keep an accepted fighter byte-identical (Sektor). ``slots`` gives, per body slot,
@@ -170,6 +172,7 @@ class Body:
     loop_scripts: frozenset[int] = frozenset()  # secondary_scripts keys that end in the donor's loop
     reverse_scripts: frozenset[int] = frozenset()  # secondary_scripts keys played backwards
     branch_scripts: frozenset[int] = frozenset()  # resolve fighter-ID branches in these scripts
+    compact_type5: bool = False
 
 
 @dataclass(frozen=True)
@@ -262,6 +265,9 @@ def validate(data: Any) -> FighterDescription:
     if run_rate is not None and not 1 <= run_rate <= 8:
         errors.append("body.run.host_rate: 1..8")
 
+    compact_type5 = body_d.get("compact_type5", False)
+    if type(compact_type5) is not bool:
+        errors.append("body.compact_type5: expected a boolean")
     colour_d = _get(body_d, "colour", dict, "body", errors) or {}
     depth = _int(colour_d.get("depth"), "body.colour.depth", errors)
     index_map = palette = None
@@ -491,7 +497,7 @@ def validate(data: Any) -> FighterDescription:
     return FighterDescription(
         id=fid, display_name=display, title=title, donor_fighter_id=donor_id, donor_name=donor_name,
         body=Body(tuple(slots), run_slot, run_rate, Colour(depth, method, index_map, palette), tuple(anims), layout, sources, phase_slots, secondary, new_scripts, script_sounds,
-                  frozenset(loop_scripts), frozenset(reverse_scripts)),
+                  frozenset(loop_scripts), frozenset(reverse_scripts), compact_type5=compact_type5),
         legacy=tuple(legacy), commands=dict(commands), remove_commands=tuple(remove), smre=smre,
         icons=icons, help=help_text, costs=costs, specials=specials, outfit=outfit, tiers=dict(tiers),
         air_throw_floor_px=air_throw_floor_px, ambient_smoke_offset_px=ambient_smoke_offset_px,

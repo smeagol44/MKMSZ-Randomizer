@@ -414,23 +414,38 @@ def layout(art: EffectArt, offset: int) -> EffectLayout:
 
 
 def layout_split(
-    art: EffectArt, start: int, limit: int, append_at: int,
+    art: EffectArt, start: int, limit: int, append_at: int, *, fill_gap: bool = False,
 ) -> tuple[bytes, EffectLayout]:
-    """Fill an existing range with whole frames, then place the rest and script at the end."""
-    prefix = bytearray()
-    shapes: list[int] = []
-    for frame in art.frames:
-        at = start + len(prefix)
-        chunk, (shape,) = layout_shapes([frame], at, art.compressed)
-        if at + len(chunk) > limit:
-            break
-        prefix.extend(chunk)
-        shapes.append(shape)
+    """Split whole frames between a free span and the appended effect, preserving script order."""
+    from .body_build import knapsack
+
     record = art.palette_record()
     suffix_start = append_at + len(record)
-    suffix, trailing_shapes = layout_shapes(art.frames[len(shapes):], suffix_start, art.compressed)
+    prefix, suffix = bytearray(), bytearray()
+    chosen = set()
+    if fill_gap:
+        # A larger next frame can hide a later one that fits in the remaining span.
+        sizes = {
+            i: len(layout_shapes([frame], 0, art.compressed)[0])
+            for i, frame in enumerate(art.frames)
+        }
+        chosen = knapsack(list(sizes), sizes, max(0, limit - start))
+    shapes = []
+    used_suffix = False
+    for i, frame in enumerate(art.frames):
+        near = start + len(prefix)
+        if i in chosen or (not fill_gap and not used_suffix):
+            chunk, (shape,) = layout_shapes([frame], near, art.compressed)
+            if near + len(chunk) <= limit:
+                prefix.extend(chunk)
+                shapes.append(shape)
+                continue
+        used_suffix = True
+        chunk, (shape,) = layout_shapes([frame], suffix_start + len(suffix), art.compressed)
+        suffix.extend(chunk)
+        shapes.append(shape)
     script = suffix_start + len(suffix)
-    frames = b"".join(at.to_bytes(4, "big") for at in (*shapes, *trailing_shapes))
+    frames = b"".join(at.to_bytes(4, "big") for at in shapes)
     return bytes(prefix), EffectLayout(record + suffix + frames + bytes(4), append_at, append_at + 4, script)
 
 

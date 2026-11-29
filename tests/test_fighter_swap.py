@@ -181,7 +181,7 @@ def test_cli_rayden_build_places_his_blob_and_samples(tmp_path: Path) -> None:
 
 @needs_roms
 def test_cyber_smoke_cli_composition(tmp_path: Path) -> None:
-    from mkmszr.fighter_import import power_help
+    from mkmszr.fighter_import import body_build, power_help
     from mkmszr.patches.power_order import POWER_NAMES
 
     output = tmp_path / "smoke.z64"
@@ -190,7 +190,10 @@ def test_cyber_smoke_cli_composition(tmp_path: Path) -> None:
         "--edition-name", "SMOKE", "--fighter", "cyber-smoke", "--debug-all-keys",
     ]) == 0
     rom = output.read_bytes()
-    assert hashlib.sha256(rom).hexdigest() == "10a03f3cdf81fa4ac340f1baec942af97908e88a5a313b1c2e98a64f082e2de5"
+    assert hashlib.sha256(rom).hexdigest() == "d4dff835cef231c4af13dec9aaebfa6534afa8a9b17607e1e984925b93d298d4"
+    start = fs._be32(rom, body_build.FILE_TABLE_87)
+    end = fs._be32(rom, body_build.FILE_TABLE_87 + 4)
+    assert end - start == 0x4E444 < body_build.SAFE_END
     help_text = dict(zip(POWER_NAMES, power_help.read_help(rom), strict=True))
     assert help_text["ice-blast"][0] == ("SPEAR",)
     assert help_text["directional-ice"][0] == ("TELEPORT UPPERCUT",)

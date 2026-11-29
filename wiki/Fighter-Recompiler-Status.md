@@ -2,9 +2,17 @@
 
 > **Scope:** living progress page for the fixed [Fighter recompiler plan](Fighter-Recompiler-Plan). It records the current milestone, the task list and acceptance checklist agreed when each milestone starts, debt, owner decisions and baseline identities. Update it in the same PR as the work it records. The plan itself is not edited here.
 
+## Cyber Smoke compact randomizer composition v16
+
+**Implementation-confirmed. Wind runtime retest pending.** The owner reported that the exact v15 composition hangs in Wind. Other stages were untested in that report. The failure occurs above the previous file-`0x87` footprint limit, but the cause remains unverified. The v15 fixed wrapper applies all 80 relocations and reaches the scheduler target correctly in the instruction evaluator at three distinct file bases. The evaluator does not model stage allocation, DMA or actual texture uploads.
+
+V16 reduces resident file `0x87` from `0x4F7B4` to `0x4E444` (4,976 bytes saved, 256 bytes under the `0x4E544` guard). The Type-5 packer shares more body patterns by adding only transparent pixels and compensating the frame anchor. It keeps the largest decoded frame footprint within the original corpus. Type-4 invisibility frames fill the newly reclaimed gap as whole records while the script retains their original order. V16 keeps the same SMRE, controls, icons, audio and puff admission as v15.
+
+Use the same composition seed and options as v15. SHA-256 `d4dff835cef231c4af13dec9aaebfa6534afa8a9b17607e1e984925b93d298d4`. CRC1/CRC2 `949A56C4 / 8D72F57B`. Re-enter Wind through the same route to assess the effect of reducing the fighter-file footprint.
+
 ## Cyber Smoke randomizer composition v15
 
-**Implementation-confirmed. Manual runtime validation pending.** The draft WebApp offers Cyber Smoke in the visible MKT portrait at column 5, row 2 (donor fighter 14) and sets the default title to `SMOKE`. He uses Classic Specials and the donor outfit. Native Power Ups show the donor-based Spear, Teleport Uppercut and Invisibility icons and move help at the accepted Ice Blast, Directional Ice and Freeze on Contact slots. Slide and Super Slide get Smoke poses, and Polar Blast keeps its stock tile. Block air grab remains an innate action without an unlock slot.
+**Rejected in Wind (owner, v15).** The draft WebApp offers Cyber Smoke in the visible MKT portrait at column 5, row 2 (donor fighter 14) and sets the default title to `SMOKE`. He uses Classic Specials and the donor outfit. Native Power Ups show the donor-based Spear, Teleport Uppercut and Invisibility icons and move help at the accepted Ice Blast, Directional Ice and Freeze on Contact slots. Slide and Super Slide get Smoke poses, and Polar Blast keeps its stock tile. Block air grab remains an innate action without an unlock slot.
 
 The v14 moves share the standard relocatable file-0x87 path in v15. The Run-with-Block command and airborne Block dispatch are published during each fighter-file load. The fixed scheduler trampoline runs the native scheduler before checking active stage state and confirming the relocated target against the current fighter file. Ambient admission stays capped at three processes. The effect's five indexed textures round-trip through the host type-4 codec. The rope draw trampoline replays the stock mask and calls the relocated override for a flagged tether.
 

@@ -234,6 +234,51 @@ def visible_rows(fr):
     return [fr["padded"][y * fr["stride"] : y * fr["stride"] + fr["w"]] for y in range(fr["h"])]
 
 
+def _pad_type5_frame(frame: dict, left: int, top: int) -> dict:
+    """Shift pixels inside a transparent canvas and keep their actor-relative origin."""
+    width, height = frame["w"] + left, frame["h"] + top
+    stride, aligned_height = align4(width), align2(height)
+    rows = visible_rows(frame)
+    pixels = bytes(top * stride) + b"".join(
+        bytes(left) + row + bytes(stride - width) for row in rows
+    ) + bytes((aligned_height - height) * stride)
+    return {
+        **frame, "w": width, "h": height, "stride": stride, "eh": aligned_height,
+        "x": frame["x"] + left, "y": frame["y"] + top, "padded": pixels,
+        "blocks": make_blocks(pixels, stride, aligned_height),
+    }
+
+
+def align_type5_frames(frames: dict) -> dict:
+    """Choose the transparent padding that makes 4-by-2 patterns reusable across poses."""
+    # Keep the highest texture dimensions and decoded footprint within the unpadded corpus.
+    max_width = max(frame["stride"] for frame in frames.values())
+    max_height = max(frame["eh"] for frame in frames.values())
+    max_pixels = max(len(frame["padded"]) for frame in frames.values())
+    candidates = {}
+    for key, frame in frames.items():
+        variants = [frame]
+        for top, left in ((y, x) for y in range(2) for x in range(4) if x or y):
+            stride, height = align4(frame["w"] + left), align2(frame["h"] + top)
+            if stride <= max_width and height <= max_height and stride * height <= max_pixels:
+                variants.append(_pad_type5_frame(frame, left, top))
+        candidates[key] = [(variant, set(variant["blocks"]) - {ZERO_BLOCK}) for variant in variants]
+
+    chosen = {key: 0 for key in frames}
+    use = Counter(pattern for variants in candidates.values() for pattern in variants[0][1])
+    # Rerank after neighboring frames move. Three deterministic passes bound web build time.
+    for _ in range(3):
+        for key, variants in candidates.items():
+            use.subtract(variants[chosen[key]][1])
+            best = min(
+                range(len(variants)),
+                key=lambda index: sum(not use[pattern] for pattern in variants[index][1]),
+            )
+            chosen[key] = best
+            use.update(variants[best][1])
+    return {key: variants[chosen[key]][0] for key, variants in candidates.items()}
+
+
 def composite(body, part, remap=None, codec="flattened"):
     """Flatten a multi-part donor frame: nonzero ``part`` pixels (optionally remapped) over ``body``,
     both placed by their actor-relative anchors."""
@@ -1359,9 +1404,10 @@ def reduce_palette(donor_palette: list[int], usage: Counter, colours: int = 16) 
 
 
 def build_body(description: FighterDescription, clean: bytes, mkt: bytes, extras: Extras,
-               rom: bytearray | None = None) -> Body:  # fmt: skip
+               rom: bytearray | None = None, *, compact: bool = False) -> Body:  # fmt: skip
     """Build the fighter body. When ``rom`` is given (the clean 16 MiB image being built), the
-    Run-rate edit is applied to it; the file image is returned in :class:`Body`."""
+    Run-rate edit is applied to it; the file image is returned in :class:`Body`.
+    The compact link can align the body frames before encoding its shared dictionary."""
 
     body_d = description.body
     layout = body_d.layout
@@ -1474,6 +1520,8 @@ def build_body(description: FighterDescription, clean: bytes, mkt: bytes, extras
     n_old, n_run = len(old_groups), len(run_groups)
     # Pattern priority: extra groups (last first), then Run, then the inherited body.
     order = list(range(len(groups) - 1, n_old + n_run - 1, -1)) + list(range(n_old, n_old + n_run)) + list(range(n_old))
+    if compact:
+        frame_cache = align_type5_frames(frame_cache)
     enc = encode(frame_cache, groups, order)
 
     file87 = bytearray(clean_file)

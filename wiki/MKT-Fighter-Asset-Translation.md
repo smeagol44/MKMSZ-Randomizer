@@ -389,6 +389,8 @@ The v54 packing proof established that multiple generated Type-5 model records m
 
 This is the preferred packing direction when additional donor frames are required: optimize entropy grouping and shared-pattern reuse before enlarging the loaded fighter resource.
 
+The optional compact Type-5 build chooses up to three transparent pixels of left padding and one on top per frame to place similar pixels in the same 4×2 block phase. Increasing the anchor by the same amount preserves the actor-relative position of the opaque pixels in both facings. The packer bounds aligned width, height and decoded pixel count by the original corpus maxima. The emitted stream independently decodes to the padded buffer. The effect packer can then fill a reclaimed gap with any whole frames while keeping the script's original frame order. See the [Cyber Smoke v16 status](Fighter-Recompiler-Status#cyber-smoke-compact-randomizer-composition-v16) for measured savings and runtime status.
+
 ### Representative packing snapshots
 
 These figures are proof-instance data, not format requirements or production allocations:

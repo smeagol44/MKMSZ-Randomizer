@@ -13,11 +13,6 @@ if TYPE_CHECKING:
     from .description import FighterDescription
     from .fighter_build import Built
 
-# Candidate only. The composition proof must validate the extra fighter arena
-# footprint before this option ships.
-COMPOSITION_PROOF_LIMITS = {"cyber-smoke": 0x4F800}
-
-
 def request_scripts(
     mkt: bytes, fighter: FighterDescription,
 ) -> tuple[FighterDescription, air_throw.AirThrow | None, tuple[int, ...]]:

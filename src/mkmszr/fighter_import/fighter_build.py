@@ -311,7 +311,7 @@ class _Pool:
 def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
           indirect: dict[str, int] | None = None,
           description: fd.FighterDescription | None = None,
-          allow_extended_effects: bool = False) -> Built:
+          allow_extended_effects: bool = False, compact_body: bool = False) -> Built:
     validate_mkt_n64_rev2(mkt)
     d = description if description is not None else fd.load(name)
     if d.id != name:
@@ -357,7 +357,7 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
         d = dataclasses.replace(d, body=dataclasses.replace(d.body, secondary_scripts=scripts))
 
     # ---- body, file 0x87 ------------------------------------------------------------------
-    body = body_build.build_body(d, clean, mkt, body_build.Extras(), rom=rom)
+    body = body_build.build_body(d, clean, mkt, body_build.Extras(), rom=rom, compact=compact_body)
     file87 = common_moves.apply(
         bytes(body.file), stock=body.clean_file, flipped=body.flipped,
         slide="slide" in d.body.common_animations,
@@ -595,7 +595,7 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
         raise BuildError("the fighter file changed size")
     for fx, art_fx, spec in extended_effects:
         start = _free_from(file87, body.chain_start)
-        prefix, placed = effects.layout_split(art_fx, start, body_build.TYPE_END, len(file87))
+        prefix, placed = effects.layout_split(art_fx, start, body_build.TYPE_END, len(file87), fill_gap=compact_body)
         if placed.end >= body_build.SAFE_END:
             raise BuildError(f"effect {fx} would exceed the fighter file budget")
         if any(b != 0xFF for b in file87[start:start + len(prefix)]):
@@ -1041,7 +1041,7 @@ def production(clean: bytes, mkt: bytes, name: str, *, fixed_va: int = FIXED_VA)
 
     def link(delta: int, indirect: dict[str, int] | None = None) -> Built:
         made = build(clean, mkt, name, link_va=LINK_VA + delta, indirect=indirect,
-                     description=d, allow_extended_effects=True)
+                     description=d, allow_extended_effects=True, compact_body=d.body.compact_type5)
         return fighter_extensions.link(clean, mkt, d, made, air_move, air_slots)
 
     probe = link(0)
@@ -1086,8 +1086,7 @@ def production(clean: bytes, mkt: bytes, name: str, *, fixed_va: int = FIXED_VA)
         # Move art takes the body tail. Append the blob within the applicable file budget.
         blob_off = (len(file87) + 0xF) & ~0xF
         file87 += b"\xff" * (blob_off + n + len(table) - len(file87))
-        limit = fighter_extensions.COMPOSITION_PROOF_LIMITS.get(name, body_build.SAFE_END)
-        if len(file87) >= limit:
+        if len(file87) >= body_build.SAFE_END:
             raise BuildError(f"payload blob (0x{n:X} + table 0x{len(table):X}) does not fit the fighter file budget")
     table_off = blob_off + n
     blob_end = table_off + len(table)

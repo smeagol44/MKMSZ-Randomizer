@@ -9,6 +9,7 @@
     "name": "SMOKE"
   },
   "body": {
+    "compact_type5": true,
     "slots": [
       "0x00",
       "0x01",

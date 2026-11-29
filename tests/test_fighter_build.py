@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from mkmszr.fighter_import import body_build
 from mkmszr.fighter_import import fighter_build as fb
 
 CLEAN, MKT = os.environ.get("MKMSZR_CLEAN_ROM"), os.environ.get("MKMSZR_MKT_ROM")
@@ -612,3 +613,21 @@ def test_tier_moves_follow_the_shuffled_thresholds(roms: tuple[bytes, bytes]) ->
     clean[0x5B5DC:0x5B5E0] = bytes.fromhex("28420005")  # Freeze on Contact shuffled to tier 5
     assert fb.tier_edits(bytes(clean), {"super_slide": "freeze_on_contact"}) == {0x3D728: (0x28420007, 0x28420005)}
 
+
+def test_type5_padding_preserves_actor_relative_pixels() -> None:
+    frame = {"w": 3, "h": 2, "x": -2, "y": 1, "stride": 4, "eh": 2,
+             "padded": bytes([0, 8, 0, 0, 9, 10, 11, 0])}
+    shifted = body_build._pad_type5_frame(frame, left=3, top=1)
+
+    def pixels(f: dict, mirrored: bool) -> dict:
+        rows = body_build.visible_rows(f)
+        return {
+            ((f["w"] - 1 - x) - (f["w"] - f["x"]) if mirrored else x - f["x"], y - f["y"]): colour
+            for y, row in enumerate(rows)
+            for x, colour in enumerate(row)
+            if colour
+        }
+
+    for mirrored in (False, True):
+        assert pixels(shifted, mirrored) == pixels(frame, mirrored)
+    assert len(shifted["padded"]) == shifted["stride"] * shifted["eh"]
