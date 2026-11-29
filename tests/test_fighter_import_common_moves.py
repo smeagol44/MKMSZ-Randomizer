@@ -64,9 +64,13 @@ def test_slide_needs_three_frames() -> None:
         cm.apply(data)
 
 
-def test_long_fall_holds_the_last_fall_back_frame_and_keeps_its_loop() -> None:
+def test_long_fall_holds_the_landed_frame_and_keeps_its_loop() -> None:
+    """The knockdown's landed (lying) frame, the last of its landing phase (owner, 2026-11-29);
+    the frozen legacy Sektor keeps the fall-back phase's last frame."""
+
     out = cm.apply(_file())
-    assert cm.frames(out, cm.LONG_FALL) == [F + 36] * 3
+    assert cm.frames(out, cm.LONG_FALL) == [F + 44] * 3
+    assert cm.frames(cm.apply(_file(), long_fall_landed=False), cm.LONG_FALL) == [F + 36] * 3
     start, _ = cm.slot_span(out, cm.LONG_FALL)
     assert int.from_bytes(out[start + 12 : start + 16], "big") == 1
     assert int.from_bytes(out[start + 16 : start + 20], "big") == start

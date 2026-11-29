@@ -15,7 +15,9 @@ imported MKT fighter (user design, 2026-11-10):
   remaining frame words.
 * **Falling to death** (host secondary 8, Sub-Zero's long-fall loop; a pit fall first plays the
   knockdown, primary ``0x1E``, then selects ``0x8002FE54(1, 8)``, traced from a user save state
-  on Water): the last frame of the knockdown's fall-back phase, held (user design).
+  on Water): the knockdown's landed (lying) frame, the last of its landing phase, held (owner,
+  2026-11-29; the user design of 2026-11-10 held the fall-back phase's last frame, which on the
+  generic layout is a legs-up pose as he hits the ground; the frozen legacy Sektor keeps it).
 * **Pick up an item** (host secondary 3, five frames; the pickup manager sets ``0x800C2558 =
   0x30C`` and player dispatch ``0x16`` at ``0x80038FB8``, and the main player process selects
   secondary 3 at ``0x80029D5C``): the first low punch from stance (host primary ``0x0F``,
@@ -274,7 +276,7 @@ def _write(out: bytearray, positions: list[int], values: list[int]) -> None:
 
 def apply(data: bytes | bytearray, long_fall: bool = True, *,
           stock: bytes | bytearray | None = None, flipped: list[int] | None = None,
-          slide: bool = True) -> bytearray:
+          slide: bool = True, long_fall_landed: bool = True) -> bytearray:
     """A copy of fighter file ``data`` with the slide, death and long-fall recipes applied,
     plus pickup and the victim poses when ``stock`` (the clean host file) and ``flipped`` (the
     imported flip-pose frames) are given."""
@@ -287,7 +289,11 @@ def apply(data: bytes | bytearray, long_fall: bool = True, *,
         _write(out, positions, [frames(data, slot)[k] for slot, k in SLIDE_FRAMES])
     _write(out, frame_positions(out, DEATH), phase_frames(data, KNOCKDOWN, 2))
     if long_fall:  # False reproduces Sektor builder v59
-        _write(out, frame_positions(out, LONG_FALL), phase_frames(data, KNOCKDOWN, 1)[-1:])
+        # the knockdown's landed (lying) frame, the last of its landing phase (owner, 2026-11-29: on
+        # the generic layout the fall-back phase ends on a legs-up pose, shown as he hits the
+        # ground); False: the fall-back phase's last frame (the frozen legacy Sektor build, v60)
+        last = phase_frames(data, KNOCKDOWN, 2 if long_fall_landed else 1)[-1:]
+        _write(out, frame_positions(out, LONG_FALL), last)
     if stock is not None:
         pickup(out)
         victim(out, stock, flipped or [])

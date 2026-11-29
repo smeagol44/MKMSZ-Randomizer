@@ -29,7 +29,8 @@ SEKTOR_BUILD_SHA256 = "e35df9c55330ff6d2ce2d19fab7c357c421e3b0884f3a4a7826ca62df
 # (2026-11-27) Sektor is built from his description (fighters/sektor.json: SMRE proofs v01-v15 with the
 # product's slots, costs, Super Slide tier, help, icons and outfit). The legacy build v62's output
 # was 0c739f81... (v61: 7fe0ed36...).
-SEKTOR_CLI_SHA256 = "36d00d33171ee8f7d898273724dbadce5fec94952bcff893e434791352ad2cf7"
+# Since 2026-11-29 the long fall holds the knockdown's landed frame (owner); before: 36d00d33...
+SEKTOR_CLI_SHA256 = "b5c5a0f0b3c4e2a06a47ecf19c94c471478e855a050180f32a6456bdde29a370"
 
 
 def test_config_accepts_the_fighters_and_requires_classic_specials() -> None:
@@ -123,7 +124,8 @@ def test_cli_sektor_build_is_pinned(tmp_path: Path) -> None:
 # Spit's splash on the enemy hit, MKT's flip and mirrored art (composition v03 was 31c22f52...).
 # Since SMRE step 1 (owner, 2026-11-27): the forceballs no longer turn at the start, pure MKT
 # (with the turn: 96fbf32a...).
-REPTILE_CLI_SHA256 = "1296f815cfcdc5a7d01d5c2ab514739d4021b934048a034d1d52d55484a53c65"
+# Since 2026-11-29 the long fall holds the knockdown's landed frame (owner); before: 1296f815...
+REPTILE_CLI_SHA256 = "b87cf3cdab334fed915afb7808a09d6b294d5209064478cbdbd4963a4d5eb440"
 
 
 @needs_roms
@@ -203,10 +205,16 @@ def test_cli_randomizer_off_is_a_vanilla_game_with_the_fighter(tmp_path: Path) -
                                                       fb.SCRATCH_ROM).items():  # fmt: skip
         new = new if isinstance(new, bytes) else bytes.fromhex(new)
         assert rom[off : off + len(new)] == new
-    # the proof harness's debug stage select and EXP caps are not there (its boot skip site
-    # 0x7A3F4 is the logo bypass's, which this build keeps)
-    for off in (0xE028, 0x15CD0, 0xA6FFC):
+    # the proof harness's debug stage select is not there (its boot skip site 0x7A3F4 is the
+    # logo bypass's, which this build keeps)
+    for off in (0xE028, 0x15CD0):
         assert rom[off : off + 4] == clean[off : off + 4]
+    # no XP cap per stage (owner, 2026-11-29): every main-stage cap is the common ceiling
+    from mkmszr.data.addresses import XP_CAP_TABLE_ROM, XP_CAP_VALUE, XP_MAIN_STAGE_CAPS
+
+    for stage_id in XP_MAIN_STAGE_CAPS:
+        at = XP_CAP_TABLE_ROM + 2 * stage_id
+        assert int.from_bytes(rom[at : at + 2], "big") == XP_CAP_VALUE
     # nothing past the clean image (no randomizer expansion), no shared file 0x1A
     entry_1a = 0x000A5010 + 0x1A * 12
     assert rom[entry_1a : entry_1a + 8] == clean[entry_1a : entry_1a + 8]

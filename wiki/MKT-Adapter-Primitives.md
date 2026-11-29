@@ -883,7 +883,7 @@ Player states with no MKT counterpart are built from that already-mapped set, so
 |---|---|
 | Slide / Super Slide (secondary 2) | duck frame 1, duck-turn frame 1, duck-low-kick frame 3 |
 | Death (primary `0x2A`) | the knockdown's fall-back and landing phases, lying frame held |
-| Falling to death (secondary 8) | the last fall-back frame, held |
+| Falling to death (secondary 8) | the knockdown's landed (lying) frame, the last of its landing phase, held (owner, 2026-11-29: on the generic layout the last fall-back frame is a legs-up pose, shown as he hits the ground; the frozen legacy Sektor keeps the last fall-back frame) |
 
 The recipes rewrite only the frame words of the host script, keeping its tokens, operands, callback words, phase ends and loop jumps, so the host's timing and cursor positions stay stock.
 

@@ -9,7 +9,8 @@ Payload transport: the specials proofs' (Sektor SMRE proofs v01-v15, Rayden spec
 Runtime-confirmed bounded): the arena prefix is reserved past the payload, the stock arena setup
 (``0x80066FE0``) jumps to a stub at ``0x8009A184`` (ROM ``0x9AD84``) that loads the payload (file
 ``0x1B``, ROM ``SCRATCH_ROM``) to ``0x801AF420``. Left out of the proof harness: the debug stage
-select and boot skip, the max-EXP write and the raised EXP caps.
+select and boot skip and the max-EXP write. The eight main-stage XP caps take the common
+ceiling (owner, 2026-11-29: no XP cap per stage), as the randomizer's XP progression sets them.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from ..config import OutfitConfig
+from ..data.addresses import XP_CAP_TABLE_ROM, XP_CAP_VALUE, XP_MAIN_STAGE_CAPS
 from ..errors import PatchError
 from ..fighter_import import outfit
 from ..rom import RomImage
@@ -86,6 +88,12 @@ class FighterOnlyPatch:
             rom.expect_bytes(off, old)
             rom.write_bytes(off, new if isinstance(new, bytes) else bytes.fromhex(new))
 
+        # No XP cap per stage (owner, 2026-11-29): the eight main-stage caps take the common
+        # ceiling, as the randomizer's XP progression does
+        for stage_id, expected in XP_MAIN_STAGE_CAPS.items():
+            rom.expect_u16(XP_CAP_TABLE_ROM + stage_id * 2, expected)
+            rom.write_u16(XP_CAP_TABLE_ROM + stage_id * 2, XP_CAP_VALUE)
+
         d = description.load(self.fighter)
         for off, blob in fighter_help.edits(bytes(data), clean, d.help).items():
             if off != fighter_help.power_help.HELP_TABLE_ROM:
@@ -105,5 +113,6 @@ class FighterOnlyPatch:
         return (
             f"fighter: {self.fighter} on a vanilla game (randomizer off)",
             f"{moved} fighter words; payload file 0x1B at ROM 0x{fighter_build.SCRATCH_ROM:X}",
+            f"8 main-stage XP caps set to the common {XP_CAP_VALUE} ceiling",
             f"Power Ups icons: file 0x5D 0x{icon_span[0]:X}-0x{icon_span[1]:X}",
         )
