@@ -434,11 +434,14 @@ def test_tether_launch_starts_at_its_first_visible_sample(
     assert not result.unknown
     step = next(s for s in program["steps"] if s["op"] == "projectile")
     art = lp.ArtLayout(0x1000, 3, None, 0, 250, 16)
-    lowered = lp.lower(step, art, {}, 0x23, b"")
+    events = {"reel_0": 437, "reel_1": 453}
+    lowered = lp.lower(step, art, events, 0x23, b"")
 
     assert lowered.dx == first_world_x
     assert lowered.dy == step["offset"][1] * lp.UNITS_PER_PX
     assert lowered.record == lp.strike_record(step["strike"], 0x23)
+    assert lowered.tether.reel_events == (437, 453)
+    assert lowered.tether.reel_sound_ticks == 2
 
 
 @needs_mkt
@@ -450,6 +453,7 @@ def test_tether_lifts_taut_art_and_its_vibration(fighter: int, record: int, widt
     program, result, _ = generate.Generator(mkt, fighter).program("spear", record)
     assert not result.unknown
     step = next(s for s in program["steps"] if s["op"] == "projectile")
+    assert step["tether"]["reel_sound"] == {"after_ticks": 3, "sound": {"fighter": 0, "random": 2}}
     spec = step["tether"]["tension"]
     assert spec["reel_pose"] == {"table": 1, "slot": 9, "part": 2, "offset": 1}
     assert lp.tension_poses(spec) == (0, *((-2, 0) * 6), 0, 0)

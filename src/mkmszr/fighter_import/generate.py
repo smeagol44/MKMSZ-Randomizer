@@ -1402,6 +1402,24 @@ def _tether_tension(rom: bytes, reel: int, release: reading.Call) -> dict[str, A
     }
 
 
+def _tether_reel_sound(rom: bytes, reel: int, release: reading.Call) -> dict[str, Any]:
+    """Read the post-handoff sleep and the contiguous range selected by randu."""
+    routine = reading.read(rom, reel)
+    after = [call for call in routine.calls if call.pc > release.pc]
+    delay, choice, cue = after[:3]
+    if [call.name for call in (delay, choice, cue)] != ["process_sleep", "randu", "ft_sound"]:
+        raise ValueError("unrecognized tether reel sound")
+    # randu returns 1..n. The caller adds a signed bias, then passes the low halfword.
+    code = [ins for ins in routine.insns if choice.pc + 4 < ins.pc <= cue.pc + 4]
+    bias, mask, _, arg = code
+    if not (bias.op == "addiu" and bias.rs == 2 and mask.op == "andi"
+            and mask.rs == bias.rt and mask.imm == 0xFFFF
+            and arg.op in {"or", "addu"} and (arg.rd, arg.rs, arg.rt) == (4, mask.rt, 0)
+            and bias.imm >= -1 and choice.args[0] and delay.args[0]):
+        raise ValueError("unrecognized tether reel sound selection")
+    return {"after_ticks": delay.args[0], "sound": {"fighter": bias.imm + 1, "random": choice.args[0]}}
+
+
 def _tether(w: _Walk, c: dc.Call, args: list) -> list[dict]:
     """Lift the shared tether routine from its caller, child, hit and release callbacks.
 
@@ -1471,7 +1489,8 @@ def _tether(w: _Walk, c: dc.Call, args: list) -> list[dict]:
         shape = donor.parts(frames[0])[0]
         palette = donor.m32(shape + 12)
         hold = {"reach_px": reach, "pull_speed": pull_speed.args[2], "stop_px": stop.imm,
-                "daze_ticks": timer.value.const(), "tension": _tether_tension(rom, reel.args[1], release)}
+                "daze_ticks": timer.value.const(), "tension": _tether_tension(rom, reel.args[1], release),
+                "reel_sound": _tether_reel_sound(rom, reel.args[1], release)}
         strike_va = w.gen.word(w.gen.word(STRIKE_TABLE + 4 * w.gen.fighter) + 4 * check.args[1])
     except (AttributeError, IndexError, StopIteration, TypeError, ValueError) as exc:
         w.unknown(f"0x{c.pc:08X}: tether sequence: {exc}")

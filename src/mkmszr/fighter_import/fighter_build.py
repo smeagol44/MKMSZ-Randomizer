@@ -428,8 +428,13 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
         proj = next((s for s in steps if s["op"] == "projectile"), None)
         if proj is not None:
             ptune = tune.get("projectile", {})
-            if ptune.get("legacy_tether_contact") and "tether" in proj:
-                proj = dict(proj, tether={k: v for k, v in proj["tether"].items() if k != "tension"})
+            if "tether" in proj:
+                tether = dict(proj["tether"])
+                if ptune.get("legacy_tether_contact"):
+                    tether.pop("tension", None)
+                if ptune.get("legacy_tether_audio"):
+                    tether.pop("reel_sound", None)
+                proj = dict(proj, tether=tether)
             if "offset_px" in ptune:
                 proj = dict(proj, offset=[_int(v) for v in ptune["offset_px"]])
             if ptune.get("box") == "centre_on_art":
@@ -464,6 +469,10 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
                     rom, clean, mkt, donor_id, proj, tuple(chains.take() for _ in range(needed)),
                     (samples_end + 0xF) & ~0xF, projectile_events,
                 )  # fmt: skip
+                if "reel_sound" in proj.get("tether", {}):
+                    report.setdefault("reel_sounds", {})[move] = {
+                        key: event for key, event in events.items() if key.startswith("reel_")
+                    }
                 stock = lp.host_reaction(proj["strike"]["reaction"])
                 helper_label = f"{move}_helper" if helper is not None else None
                 art_of[akey] = (art, events, helper_label)
@@ -707,6 +716,7 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
             a, f"{move}_root", steps, cost=costs[move], animations=animations,
             child=f"{move}_ball" if g else None, helper=g.helper if g else None,
             sounds=fighter_sounds, face=tune.get("face"), donor_ticks=_int(tune.get("donor_ticks", 1)),
+            sound_player="play_track_defaults" if "reel_sound" in projectile_of.get(move, {}).get("tether", {}) else "play",
             reactions=reaction_map,
             speed=lambda v: physics.fold_donor_speeds(v, v, lambda x: x, lp.UNITS_PER_PX)[0],
             footsteps=foot, stealth=f"{move}_stealth" if "stealth" in tune else None,
@@ -801,6 +811,8 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
             a.nop()
         effects.emit_descriptor(a, f"{move}_marker_desc", placed, mark, 1, mkt_effects.EFFECT_RESERVE)
     host.emit_sound_player(a)
+    if "reel_sounds" in report:
+        host.emit_sound_player(a, "play_track_defaults", track_defaults=True)
     throw_hooks = throw_sounds.emit_hooks(a, throw_events)
     for g in groups.values():
         if g.helper is not None and g.first:

@@ -566,6 +566,7 @@ def emit_process(
     label: str = "fx_process",
     follow: tuple[str, str, int, int] | None = None,
     render_position: bool = False,
+    drift: tuple[int, int] | None = None,
 ) -> None:
     """The effect process entry (never returns). ``s0`` slot, ``s1`` controller,
     ``s2`` actor, ``s3`` file base, ``s4`` descriptor.
@@ -575,6 +576,8 @@ def emit_process(
     controller's actor position + ``(dx, dy)`` whole units every tick, until the
     heartbeat word (written by the owner each tick) is unchanged for 2 ticks or the
     controller word is 0. The owner can end any way it likes; the follower cleans up.
+
+    ``drift = (outward x speed, signed y speed)`` uses native world velocity.
     """
 
     a.label(label)
@@ -631,6 +634,15 @@ def emit_process(
     a.move("a0", "s2")
     a.jal(F_OFFSET)  # facing bit clear here: a1 is along the copied rotation's +x
     a.label(label + "_placed")
+    if drift is not None:
+        a.lh("t0", FX_SUBLAYER_DX + 2, "s1")
+        a.li("t1", drift[0])
+        a.bgez("t0", label + "_drift")
+        a.subu("t1", "zero", "t1")
+        a.label(label + "_drift")
+        a.sw("t1", 0x14, "s2")
+        a.li("t0", drift[1])
+        a.sw("t0", 0x18, "s2")
     if render_position:  # the position the frame is drawn at, before the movement pass sets it
         emit_render_position(a, "s2")
     a.li("t0", 0x40)  # bind requests a texture decode (+0xFA)

@@ -227,9 +227,19 @@ def _check_value(kind: str, value: Any, where: str, errors: list[str]) -> None:
              for b in value), "checks are [{box, after}]")  # fmt: skip
     elif kind == "tether":
         keys = {"reach_px", "pull_speed", "stop_px", "daze_ticks"}
-        need(isinstance(value, dict) and set(value) - {"tension"} == keys
+        need(isinstance(value, dict) and set(value) - {"tension", "reel_sound"} == keys
              and all((_int(value[k]) or 0) > 0 for k in keys),
              "tether needs positive reach_px, pull_speed, stop_px and daze_ticks")
+        if isinstance(value, dict) and "reel_sound" in value:
+            reel = value["reel_sound"]
+            valid = isinstance(reel, dict) and set(reel) == {"after_ticks", "sound"}
+            need(valid, "reel_sound needs after_ticks and sound")
+            if valid:
+                snd = reel["sound"]
+                need((_int(reel["after_ticks"]) or 0) > 0 and isinstance(snd, dict)
+                     and set(snd) == {"fighter", "random"} and _int(snd["fighter"]) is not None
+                     and _int(snd["fighter"]) >= 0 and (_int(snd["random"]) or 0) > 0,
+                     "reel_sound needs a positive delay and a range of fighter cues")
         if isinstance(value, dict) and "tension" in value:
             tension = value["tension"]
             times = {"lead_ticks", "step_ticks", "cycles", "windup_ticks"}

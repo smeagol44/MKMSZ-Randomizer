@@ -10,6 +10,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "src"))
+sys.path.insert(0, str(HERE))
+
+import cyber_smoke_ambient
 
 from mkmszr.checksum import calculate_crc_6102
 from mkmszr.fighter_import import air_throw, commands, description, fighter_build
@@ -28,7 +31,7 @@ STOCK_RUN_PRESS = 0x8003C7E8
 RUN_BLOCK_MASK = 0x000C
 
 
-def install_run_invisibility(rom: bytearray, clean: bytes, built: fighter_build.Built) -> None:
+def install_run_invisibility(rom: bytearray, clean: bytes, built: fighter_build.Built) -> int:
     """Move the staged command to a private table reached from Run press only."""
     hp_table = commands.HOST_POWERS["spine_rip"] - commands.VA_TO_ROM
     record = bytearray(rom[hp_table:hp_table + commands.RECORD])
@@ -76,6 +79,7 @@ def install_run_invisibility(rom: bytearray, clean: bytes, built: fighter_build.
     rom[rom_offset:end] = blob
     rom[hp_table:hp_table + commands.RECORD] = polar_blast
     rom[hp_table + commands.RECORD:hp_table + commands.RECORD + 2] = bytes(2)
+    return end
 
 
 def build(
@@ -84,7 +88,7 @@ def build(
     if hashlib.sha256(clean).hexdigest() != proof_harness.v01.CLEAN_SHA256:
         raise ValueError("Expected the clean MKMSZ USA Rev. 0 ROM")
     fighter = description.load("cyber-smoke")
-    if version in (6, 7, 8, 9):
+    if version in (6, 7, 8, 9, 10):
         # Select the donor command and route it to Ice Blast in the disposable proof.
         # SMRE reads the move from MKT, including the child callback and strike.
         fighter = replace(
@@ -94,8 +98,9 @@ def build(
             specials={
                 **fighter.specials,
                 "spear": {"donor_ticks": 2, "projectile": {
-                    "render_dy_px": 16 if version == 9 else 13,
+                    "render_dy_px": 16 if version >= 9 else 13,
                     "legacy_tether_contact": version < 8, "legacy_tether_reel_pose": version < 9,
+                    "legacy_tether_audio": version < 10,
                 }},
             },
             remove_commands=tuple(power for power in fighter.remove_commands if power != "ice_blast"),
@@ -115,9 +120,11 @@ def build(
     if version >= 7:
         built.report["air_throw_donor"] = air_throw.read(mkt, fighter.donor_fighter_id)
     rom = bytearray(built.rom)
-    install_run_invisibility(rom, clean, built)
+    private_end = install_run_invisibility(rom, clean, built)
     proof_harness.v01.proof_base(rom)
     proof_harness.harness(rom)
+    if version >= 10:
+        built.report["ambient_smoke"] = cyber_smoke_ambient.install(rom, clean, mkt, private_end)
     crc1, crc2 = calculate_crc_6102(rom)
     proof_harness.v01.put32(rom, 0x10, crc1)
     proof_harness.v01.put32(rom, 0x14, crc2)
@@ -129,7 +136,7 @@ def main() -> None:
     parser.add_argument("clean", type=Path)
     parser.add_argument("mkt", type=Path)
     parser.add_argument("-o", "--output", type=Path, required=True)
-    parser.add_argument("--version", type=int, choices=(1, 6, 7, 8, 9), default=1)
+    parser.add_argument("--version", type=int, choices=(1, 6, 7, 8, 9, 10), default=1)
     args = parser.parse_args()
     if args.output.resolve() in {args.clean.resolve(), args.mkt.resolve()}:
         parser.error("Choose a separate output path")

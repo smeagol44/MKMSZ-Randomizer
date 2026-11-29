@@ -540,10 +540,14 @@ def place_art(
 
 # ---- sounds, strike and reaction --------------------------------------------------------------
 def _sounds(step: dict[str, Any]) -> list[tuple[str, Any]]:
-    """(name, sound) the step hosts: the launch (``sound``, Sektor's missile), hum, impact."""
+    """Named fighter sounds hosted for the projectile and its contact phases."""
 
     wanted = [("launch", step.get("sound")), ("hum", step.get("hum", {}).get("sound")),
               ("impact", step.get("impact", {}).get("sound"))]  # fmt: skip
+    if reel := step.get("tether", {}).get("reel_sound"):
+        sound_range = reel["sound"]
+        first, count = _int(sound_range["fighter"]), _int(sound_range["random"])
+        wanted.extend((f"reel_{i}", {"fighter": first + i}) for i in range(count))
     return [(name, snd) for name, snd in wanted if snd]
 
 
@@ -623,6 +627,8 @@ class Tether:
     stop_px: int
     daze_ticks: int  # host ticks
     tension_ticks: int = 0  # host updates before movement starts
+    reel_events: tuple[int, ...] = ()
+    reel_sound_ticks: int = 0
 
 
 @dataclass(frozen=True)
@@ -765,10 +771,13 @@ def lower(
             dx += (updates * advance_q8 + 0x80) >> 8
         spec = step["tether"]
         pull_speed = _int(spec["pull_speed"])
+        reel_cue = spec.get("reel_sound")
+        reel_events = tuple(events[f"reel_{i}"] for i in range(_int(reel_cue["sound"]["random"]))) if reel_cue else ()
+        sound_ticks = (_int(reel_cue["after_ticks"]) + 1) // 2 if reel_cue else 0
         tether = Tether(_int(spec["reach_px"]),
                         physics.fold_donor_speeds(pull_speed, pull_speed, lambda d: d, UNITS_PER_PX)[0],
                         _int(spec["stop_px"]), max(1, (_int(spec["daze_ticks"]) + 1) // 2),
-                        art.tension_ticks)
+                        art.tension_ticks, reel_events, sound_ticks)
     return Lowered(
         art, speed, dx, dy, record, words,
         events.get("hum"), _int(step.get("hum", {}).get("every", 0)), events.get("impact"),
@@ -1679,6 +1688,7 @@ TETHER_RELEASE = 0x800328FC
 TETHER_WALL_MARGIN = 16  # whole world units; leave a small margin at a blocking wall
 TETHER_PULL_LIMIT = 40  # host ticks
 TETHER_STALL_LIMIT = 3  # consecutive passes with no approach
+TETHER_SOUND_COUNTDOWN = 0x2C
 TETHER_PREV_GAP = 0x30
 TETHER_STALL = 0x34
 
@@ -1936,6 +1946,9 @@ def emit_tether_reaction(a: Assembler, data: str, tether: Tether) -> None:
     a.sw("t0", TETHER_PREV_GAP, "sp")
     a.li("t0", TETHER_STALL_LIMIT)
     a.sw("t0", TETHER_STALL, "sp")
+    if tether.reel_events:
+        a.li("t0", tether.reel_sound_ticks)
+        a.sw("t0", TETHER_SOUND_COUNTDOWN, "sp")
     a.label(label + "_pull")
     host.load_controller(a)
     a.la("t0", data + "victim")
@@ -1988,6 +2001,17 @@ def emit_tether_reaction(a: Assembler, data: str, tether: Tether) -> None:
     a.move("a0", "s1")
     a.jal(0x8002B1EC)  # native horizontal velocity setter (walkway and ordinary motion)
     host.sleep_tick(a)
+    if tether.reel_events:
+        a.lw("t0", TETHER_SOUND_COUNTDOWN, "sp")
+        a.beqz("t0", label + "_count_pull")
+        a.addiu("t0", "t0", -1)
+        a.sw("t0", TETHER_SOUND_COUNTDOWN, "sp")
+        a.bnez("t0", label + "_count_pull")
+        a.la("t1", data + "victim")
+        a.lw("t1", 0, "t1")
+        a.bne("t1", "s0", label + "_out")
+        host.choose_sound(a, tether.reel_events, label + "_sound_played", "play_track_defaults")
+        a.label(label + "_count_pull")
     a.addiu("s2", "s2", -1)
     a.bnez("s2", label + "_pull")
     a.label(label + "_daze")

@@ -2,6 +2,12 @@
 
 > **Scope:** living progress page for the fixed [Fighter recompiler plan](Fighter-Recompiler-Plan). It records the current milestone, the task list and acceptance checklist agreed when each milestone starts, debt, owner decisions and baseline identities. Update it in the same PR as the work it records. The plan itself is not edited here.
 
+## Cyber Smoke proof v10
+
+**Implementation-confirmed, manual validation Pending.** Body smoke uses the five shared MKT ring frames. The disposable proof admits at most three live puff processes, including allocation and release. It keeps the effect in the proof harness as approved by the owner. SMRE now reads the delayed reel cue selection from the shared MKT spear callback. The ROM plays the existing donor launch event `0xFF` and one of donor events `0xFD`/`0xFE` after two successful pull updates. The three cues respect the donor track's defaults with centred pan. See [tether and ambient smoke](Fighter-Recompiler-Components#ambient-fighter-smoke).
+
+Build with `--version 10` from the supported clean N64 inputs. SHA-256 `9743a1f16c4f40baaa10d39a95e08daaac87c5d37dafa3a4e34b63643d897139`, CRC1/CRC2 `72CDD067 / CAFF7DE3`. The v09 build still reproduces byte for byte. Check the launch on a miss and then a successful grounded reel using **Back, Back + Low Punch**. Check that puffs rise near Smoke while idle and moving, stop spawning while invisible, freeze in Pause and resume after a stage change. Stage headroom and the audible comparison with MKT remain Pending.
+
 ## Cyber Smoke proof v09
 
 **Implementation-confirmed, manual validation Pending.** The owner confirmed v08's tension and requested two presentation changes. The flight and taut sprites move down 3 source pixels relative to v08 (16 total from the original). SMRE also follows the MKT reel's body-script selection and shows the second pose of its return part during the pull. For Cyber Smoke that is the partly closed chest frame `0x29A0`. The caster's existing recovery transition still occurs on miss cleanup or the start of daze. Build with `--version 9`. SHA-256 `74caadef9d2f538ec791ce04c78aa735aaf179b1f7a6761f76fdeb2308295bb0`, CRC1/CRC2 `72D26797 / 53DCDD51`.
