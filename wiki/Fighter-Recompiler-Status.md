@@ -2,13 +2,21 @@
 
 > **Scope:** living progress page for the fixed [Fighter recompiler plan](Fighter-Recompiler-Plan). It records the current milestone, the task list and acceptance checklist agreed when each milestone starts, debt, owner decisions and baseline identities. Update it in the same PR as the work it records. The plan itself is not edited here.
 
+## Cyber Smoke Pause isolation v17
+
+**Implementation-confirmed. Manual retest pending.** The owner reported that Pause in the v16 run visibly corrupts the stage and resuming makes Smoke fall through the floor. Smoke, the enemy, and the Pause text were still visible in the supplied frame. The exact stage allocation or render write responsible has yet to be captured.
+
+The stock Pause callback at `0x80016300` changes the stage event and game state before yielding. The ordinary scheduler can finish its current pass on that transition. The imported ambient hook adds processes after that native pass. Existing puffs remain in the actor list while paused and their compressed frames use the shared decode scratch when a frame requests an upload. V17 isolates that entire optional path by restoring the retail scheduler call at ROM `0x13DA4` from `0x0C06CCB5` to `0x0C00A184`. The original delay slot is zero. The spear draw hook, complete `0x4E444` fighter allocation, and stage data are byte-identical to v16. Only the scheduler word and CIC-6102 CRC fields differ.
+
+Run `Experimental/FighterRecompilerProofs/MKMSZR_build_cyber-smoke-pause_proof_v17.py` on the exact v16 ROM. V17 SHA-256 `b292443c3ca1fe8a5585c4603e677ae645f1968807ecd29dcf413c7aa334e25e`, CRC1/CRC2 `94920624 / E2915336`. Retest from a fresh stage entry at the same location. A clean v17 retest implicates the optional ambient path on the tested route. Corruption in v17 would show that the ambient path is unnecessary to reproduce it.
+
 ## Cyber Smoke compact randomizer composition v16
 
-**Implementation-confirmed. Wind runtime retest pending.** The owner reported that the exact v15 composition hangs in Wind. Other stages were untested in that report. The failure occurs above the previous file-`0x87` footprint limit, but the cause remains unverified. The v15 fixed wrapper applies all 80 relocations and reaches the scheduler target correctly in the instruction evaluator at three distinct file bases. The evaluator does not model stage allocation, DMA or actual texture uploads.
+**Rejected for Pause corruption (owner).** The owner reported that the exact v15 composition hangs in Wind. Other stages were untested in that report. The failure occurs above the previous file-`0x87` footprint limit, but the cause remains unverified. The v15 fixed wrapper applies all 80 relocations and reaches the scheduler target correctly in the instruction evaluator at three distinct file bases. The evaluator does not model stage allocation, DMA or actual texture uploads.
 
 V16 reduces resident file `0x87` from `0x4F7B4` to `0x4E444` (4,976 bytes saved, 256 bytes under the `0x4E544` guard). The Type-5 packer shares more body patterns by adding only transparent pixels and compensating the frame anchor. It keeps the largest decoded frame footprint within the original corpus. Type-4 invisibility frames fill the newly reclaimed gap as whole records while the script retains their original order. V16 keeps the same SMRE, controls, icons, audio and puff admission as v15.
 
-Use the same composition seed and options as v15. SHA-256 `d4dff835cef231c4af13dec9aaebfa6534afa8a9b17607e1e984925b93d298d4`. CRC1/CRC2 `949A56C4 / 8D72F57B`. Re-enter Wind through the same route to assess the effect of reducing the fighter-file footprint.
+Use the same composition seed and options as v15. SHA-256 `d4dff835cef231c4af13dec9aaebfa6534afa8a9b17607e1e984925b93d298d4`. CRC1/CRC2 `949A56C4 / 8D72F57B`. The owner then reported visible stage corruption on Pause and a fall through the stage on resume. See v17 for the one-word ambient-path isolation.
 
 ## Cyber Smoke randomizer composition v15
 
