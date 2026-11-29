@@ -10,7 +10,7 @@
 - **Placement:** the ambient puffs (type 4, `0x790` bytes) now go into the body tail's free span before falling back to appending (`fighter_extensions.link`); the move code blob (`0x3664`) and its 80-entry relocation table also fit there.
 - **Result:** file `0x87` is `0x459E0`, exactly the stock size and within the product budget (`body_build.PRODUCT_END`). No v17–v19 diagnostic is carried: the Pause stack is stock (`0x8003C5DC` = `24422000`), the rich Inventory renderer and the ambient puff scheduler are connected.
 - **Build:** the CLI with `--fighter cyber-smoke --seed SMOKE-COMPOSITION-1 --edition-name SMOKE --debug-all-keys` and the supported MKT donor. `MKMSZR_cyber-smoke-stock-size_composition_proof_v20.z64`, SHA-256 `e624b3da5790f04c1db52576cbdbb332b9acb0ac95997f848ea76bcb28607306`, CRC1/CRC2 `949B75CC / 79F6F542`.
-- **Runtime: Pending the owner.** Gates: Wind from a fresh stage (Pause/resume several times, Inventory open/close, both box-switch routes), Fortress load and gameplay with Inventory, Prison past the first door with Inventory; a quick look at his animations for the merge.
+- **Runtime-confirmed bounded (owner, 2026-11-29: "v20 is good ... good enough for production").** The suggested gates were Wind from a fresh stage (Pause/resume, Inventory, both box-switch routes), Fortress load and gameplay with Inventory, Prison past the first door with Inventory, and his animations after the merge; the report does not itemize which routes were played. The owner has further checks to raise as separate fixes.
 
 ## Cyber Smoke product memory budget (2026-11-29)
 
