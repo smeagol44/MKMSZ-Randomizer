@@ -338,3 +338,15 @@ def test_pattern_merge_replaces_a_rare_pattern_one_close_pixel_away() -> None:
         assert out[key] is frames[key]
     assert report == {"merged": 1, "patterns": 4, "pixels_changed": 1}
     assert bb.merge_patterns(frames, palette, 60) == (out, report)  # deterministic
+
+
+@needs_roms
+def test_cyber_smoke_throw_reads_all_its_phases() -> None:
+    """His MKT throw (fighter branch to 0x6C4) has a table-1 entry at its second phase (0x6E0);
+    only primary starts end the read, so all three phases come in (owner, 2026-11-29: frames
+    were missing)."""
+
+    donor = bb.Donor(Path(MKT).read_bytes(), 14)
+    phases = bb.phase_slot_frames(donor, {0x23: "scale"})[0x23]
+    assert [len(p) for p in phases] == [2, 6, 3]
+    assert phases[1] == [0x2C74, 0x2C88, 0x2C9C, 0x2CB0, 0x2CC4, 0x2CD8]

@@ -948,7 +948,12 @@ def phase_slot_frames(donor: Donor, slots, sources: dict | None = None) -> dict[
     if not slots:
         return {}
     table1 = MktRom(donor.mkt).table1(donor.fighter_id)
-    starts = set(donor.table0) | set(table1)
+    # Only primary (table 0) starts end the read: a table-1 entry can point into a later phase
+    # of this script (Cyber Smoke's throw, MKT 0x6C4: its air-throw opening poses start the
+    # second phase at 0x6E0), and stopping there kept his first phase only (owner, 2026-11-29:
+    # "his normal throw animation is missing a lot of its frames"). Sektor, Reptile and Rayden
+    # read the same either way.
+    starts = set(donor.table0)
     out = {}
     for slot in slots:
         table, index = (sources or {}).get(slot, (0, slot))

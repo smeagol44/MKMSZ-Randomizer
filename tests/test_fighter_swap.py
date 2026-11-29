@@ -225,9 +225,9 @@ def test_cli_randomizer_off_is_a_vanilla_game_with_the_fighter(tmp_path: Path) -
 
 @needs_roms
 def test_cyber_smoke_cli_composition(tmp_path: Path) -> None:
-    """Composition proof v20 (2026-11-29): the near-lossless pattern merge (body.pattern_merge 60,
-    owner) and the puffs in the body tail bring his file 0x87 to the stock size, the product
-    budget (v16 was 0x4E444, d4dff835...)."""
+    """Composition proofs v20/v21 (2026-11-29): the near-lossless pattern merge (body.pattern_merge
+    60, owner) and the puffs in the body tail bring his file 0x87 to the stock size, the product
+    budget (v16 was 0x4E444, d4dff835...); v21 adds his full throw."""
 
     from mkmszr.fighter_import import body_build, power_help
     from mkmszr.patches.power_order import POWER_NAMES
@@ -238,7 +238,8 @@ def test_cyber_smoke_cli_composition(tmp_path: Path) -> None:
         "--edition-name", "SMOKE", "--fighter", "cyber-smoke", "--debug-all-keys",
     ]) == 0
     rom = output.read_bytes()
-    assert hashlib.sha256(rom).hexdigest() == "e624b3da5790f04c1db52576cbdbb332b9acb0ac95997f848ea76bcb28607306"
+    # v21 (2026-11-29): his full MKT throw (table-0-only script starts); v20 was e624b3da...
+    assert hashlib.sha256(rom).hexdigest() == "8e880ade81984f9a29af2ef5dac7321b4e1745ae2d3941f8aefdaa316de71d78"
     start = fs._be32(rom, body_build.FILE_TABLE_87)
     end = fs._be32(rom, body_build.FILE_TABLE_87 + 4)
     assert end - start <= body_build.PRODUCT_END
