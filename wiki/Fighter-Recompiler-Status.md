@@ -2,6 +2,12 @@
 
 > **Scope:** living progress page for the fixed [Fighter recompiler plan](Fighter-Recompiler-Plan). It records the current milestone, the task list and acceptance checklist agreed when each milestone starts, debt, owner decisions and baseline identities. Update it in the same PR as the work it records. The plan itself is not edited here.
 
+## Cyber Smoke proof v12
+
+**Smoke admission Runtime-confirmed bounded (owner). Height calibration Pending.** The owner confirmed the rings now appear in v11 and supplied a paused screenshot showing their centres above Smoke's head. V12 moves all eight puff spawn offsets down 52 source pixels (104 world units) to bring the rings around the upper body before they rise. The ROM diff is eight signed Y halfwords in the ambient placement table, at `0xF12754` through `0xF1277C`. Build with `--version 12`. SHA-256 `3529b32af9f9ff636804cd4262223200d87c9d7682f2cffbec45c43b6c0af867`, CRC1/CRC2 `72CDD067 / CAFF7DE3`. V11 rebuilds byte for byte.
+
+**Air grab, host animation trace Static-confirmed.** Owner requirement is to show the enemy's grounded-grab animation. The native player throw resolves enemy primary slot `0x26` after the grounded path's type-dependent asset morphs. Paired stepping, positioning tokens and the grounded hold/release are now traced. The air-grab proof still needs a single airborne target admission, paired timing and native floor release. The donor reader supplies Smoke's side from MKT. See [air throws](Fighter-Recompiler-Components#air-throws).
+
 ## Cyber Smoke proof v11
 
 **Implementation-confirmed, manual validation Pending.** In v10 the owner accepted the rope and reported seeing a few body puffs only after pausing and resuming. The v10 emitter required scheduler mode 1. Ordinary stage entry writes mode 0, while native Pause sets mode 3 and Start resume writes mode 1. The v11 emitter accepts modes 0 and 1 only during the active stage event state. The existing actor, process, visibility and pool checks still apply, with a cap of three live puffs. See [ambient fighter smoke](Fighter-Recompiler-Components#ambient-fighter-smoke).

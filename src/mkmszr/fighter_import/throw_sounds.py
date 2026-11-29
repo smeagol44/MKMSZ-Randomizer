@@ -31,13 +31,13 @@ STAGES = ("grab", "throw", "release")
 # fighter; the builds leave it out for now (owner, 2026-11-27).
 
 # Host player throw 0x8005BC8C: site VA -> (stock word, the routine it calls). Grab: the grab
-# voice (category 11); throw: the throw phase with the victim (attacker controller in s0);
-# release: the finish.
-F_VOICE, F_PHASE, F_FINISH = 0x80064B00, 0x80034578, 0x8005BB84
+# voice (category 11); throw: victim attachment cleanup (attacker controller in s0);
+# release: the setup of the victim's grounded hold.
+F_VOICE, F_CLEAR_ATTACHMENTS, F_HOLD = 0x80064B00, 0x80034578, 0x8005BB84
 SITES = {
     "grab": (0x8005BCD4, 0x0C0192C0, F_VOICE, "current"),
-    "throw": (0x8005BDC8, 0x0C00D15E, F_PHASE, "s0"),
-    "release": (0x8005BDF8, 0x0C016EE1, F_FINISH, "current"),
+    "throw": (0x8005BDC8, 0x0C00D15E, F_CLEAR_ATTACHMENTS, "s0"),
+    "release": (0x8005BDF8, 0x0C016EE1, F_HOLD, "current"),
 }
 
 

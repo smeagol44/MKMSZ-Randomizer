@@ -28,7 +28,7 @@ BURSTS = (
 )
 
 
-def emit(a: Assembler, *, legacy_pause_gate: bool = False) -> None:
+def emit(a: Assembler, *, legacy_pause_gate: bool = False, lower_px: int = 0) -> None:
     """Call the native scheduler, then admit a new burst if the stage can host it."""
     a.label("ambient_tick")
     a.addiu("sp", "sp", -0x28)
@@ -148,11 +148,12 @@ def emit(a: Assembler, *, legacy_pause_gate: bool = False) -> None:
     for interval, *pair in BURSTS:
         a.raw(interval - 1)
         for dx, dy in pair:
-            a.raw(((dy * host.UNITS_PER_TEXEL) << 16) | ((dx * host.UNITS_PER_TEXEL) & 0xFFFF))
+            a.raw((((dy + lower_px) * host.UNITS_PER_TEXEL) << 16) | ((dx * host.UNITS_PER_TEXEL) & 0xFFFF))
 
 
 def install(
-    rom: bytearray, clean: bytes, mkt: bytes, payload_end: int, *, legacy_pause_gate: bool = False
+    rom: bytearray, clean: bytes, mkt: bytes, payload_end: int, *, legacy_pause_gate: bool = False,
+    lower_px: int = 0,
 ) -> dict[str, int]:
     # MKT's body smoke and rocket smoke use the same five ring descriptors.
     source = mkt_effects.read(mkt, 4, 3)
@@ -179,7 +180,7 @@ def install(
     a.la("t9", "ambient_tick")
     a.jr("t9")
     a.nop()
-    emit(a, legacy_pause_gate=legacy_pause_gate)
+    emit(a, legacy_pause_gate=legacy_pause_gate, lower_px=lower_px)
     effects.emit_spawn(a, "ambient_spawn", "ambient_puff")
     effects.emit_process(a, "ambient_puff", render_position=True, drift=(0x7000, -0x20000))
     effects.emit_descriptor(a, "ambient_descriptor", placed, art, (source.ticks_per_frame + 1) // 2,
