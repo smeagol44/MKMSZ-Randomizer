@@ -1025,24 +1025,27 @@ class Production:
 
 
 def _full_link(clean: bytes, mkt: bytes, name: str, d: fd.FighterDescription, air_move: Any,
-               air_slots: tuple[int, ...], link_va: int, indirect: dict[str, int] | None) -> Built:  # fmt: skip
+               air_slots: tuple[int, ...], link_va: int, indirect: dict[str, int] | None,
+               fixed_gates: bool = True) -> Built:  # fmt: skip
     from . import fighter_extensions
 
     made = build(clean, mkt, name, link_va=link_va, indirect=indirect, description=d,
                  allow_extended_effects=True, compact_body=d.body.compact_type5)  # fmt: skip
-    return fighter_extensions.link(clean, mkt, d, made, air_move, air_slots)
+    return fighter_extensions.link(clean, mkt, d, made, air_move, air_slots, fixed_gates=fixed_gates)
 
 
 def full_build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA) -> Built:
     """The fighter as production links it (the description's air-throw scripts, extended
     effects, compact body and :mod:`fighter_extensions`), at a fixed link address: the 16 MiB
     image for the raw-loaded proof transport (randomizer off). ``Built.file87`` is the final
-    fighter file (the extensions may add to it after :func:`build` wrote the ROM copy)."""
+    fighter file (the extensions may add to it after :func:`build` wrote the ROM copy). There
+    is no fixed loader: the ambient tick calls the native scheduler itself, and hooks that run
+    outside gameplay need the caller's load gate (``patches.fighter_only``)."""
 
     from . import fighter_extensions
 
     d, air_move, air_slots = fighter_extensions.request_scripts(mkt, fd.load(name))
-    return _full_link(clean, mkt, name, d, air_move, air_slots, link_va, None)
+    return _full_link(clean, mkt, name, d, air_move, air_slots, link_va, None, fixed_gates=False)
 
 
 # Product fighter-file budgets (file 0x87 bytes, resident in every stage's arena): a per-fighter

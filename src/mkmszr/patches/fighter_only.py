@@ -28,31 +28,90 @@ CLEAN_SIZE = 0x01000000
 FILE_TABLE, FILE_1B = 0x000A5010, 0x1B
 ARENA_PREFIX_ROM = 0x66F64  # addiu v0, v0, 0xF420: the arena's first free byte
 ARENA_HOOK_ROM = 0x66FE0
-STUB_ROM = 0x9AD84  # 0x50 zero bytes in the clean ROM (the proofs' loader stub)
+STUB_ROM = 0x9AD84  # the proofs' loader stub: 0x19C zero bytes in the clean ROM (main segment)
 STUB_VA = 0x8009A184
+STUB_CAVE = 0x19C
+GATES_ROM, GATES_VA = STUB_ROM + 0x60, STUB_VA + 0x60  # load gates after the stub
+SCHEDULER_VA = 0x80028610
+JAL, J = 0x0C000000, 0x08000000
 
 
-def transport_edits(link_va: int, payload_limit: int, scratch_rom: int) -> dict[int, tuple[bytes, bytes]]:
-    """ROM offset -> (clean bytes, new bytes) of the payload transport."""
+def _hi_lo(va: int) -> tuple[int, int]:
+    return ((va + 0x8000) >> 16) & 0xFFFF, va & 0xFFFF
+
+
+def transport_edits(link_va: int, payload_limit: int, scratch_rom: int,
+                    loaded_flag_va: int | None = None) -> dict[int, tuple[bytes, bytes]]:  # fmt: skip
+    """ROM offset -> (clean bytes, new bytes) of the payload transport. ``loaded_flag_va``: a
+    word the stub sets to 1 once the payload is loaded (for the load gates)."""
 
     arena = f"{(link_va + payload_limit) & 0xFFFF:04x}"
     jump = 0x08000000 | ((STUB_VA >> 2) & 0x03FFFFFF)
+    flag = ""
+    if loaded_flag_va is not None:  # lui at, hi; addiu t0, zero, 1; sw t0, lo(at)
+        hi, lo = _hi_lo(loaded_flag_va)
+        flag = f"3c01{hi:04x}" "24080001" f"ac28{lo:04x}"
     stub = (
         "27bdffe8" "3c02801b" "2442" + arena +  # sp -= 0x18; v0 = the arena past the payload
         "afbf0010" "3c04800f" "ac82ecd0"  # save ra; the stock arena pointer
         "0c0198e4" "00000000"  # the stock arena setup
         "2404001b" "3c05801b" "24a5f420"  # a0 = file 0x1B, a1 = 0x801AF420
         "0c019759" "00000000"  # load it
+        + flag +
         "8fbf0010" "27bd0018" "03e00008" "00000000"
     )
     return {
         ARENA_PREFIX_ROM: (bytes.fromhex("2442f420"), bytes.fromhex("2442" + arena)),
         ARENA_HOOK_ROM: (bytes.fromhex("27bdffe83c02801b2442f420"),
                          f"{jump:08x}000000002442{arena}"),
-        STUB_ROM: (bytes(0x50), bytes.fromhex(stub)),
+        STUB_ROM: (bytes(max(0x50, len(stub) // 2)), bytes.fromhex(stub)),
         FILE_TABLE + FILE_1B * 12: (bytes(8), (scratch_rom.to_bytes(4, "big")
                                               + (scratch_rom + payload_limit).to_bytes(4, "big"))),
     }  # fmt: skip
+
+
+def load_gates(image: bytearray, clean: bytes) -> int | None:
+    """Gate the fighter's payload hooks that run outside gameplay (from boot on, before the first
+    arena setup loads the payload): the ambient scheduler call (Cyber Smoke's puffs) and the
+    rope draw mask (his tether). Each site's ``jal`` into the payload is redirected to a gate in
+    the stub cave that enters the payload once the stub's loaded flag is set, else does what
+    the stock code did. Production has the fixed loader's gates instead. Returns the flag's VA,
+    or ``None`` when the fighter hooks neither site."""
+
+    from ..fighter_import import cyber_smoke_ambient
+    from ..fighter_import import lower_projectile as lp
+
+    stock_paths = {  # site -> the stock code the gate replays when the payload is absent
+        cyber_smoke_ambient.SCHEDULER_SITE: (J | ((SCHEDULER_VA >> 2) & 0x03FFFFFF), 0),  # j scheduler
+        lp.TETHER_DRAW_SITE: (0x03E00008, 0x30420000 | lp.TETHER_RENDER),  # jr ra; andi v0, v0, 0x40
+    }
+    hooked = []
+    for site in stock_paths:
+        off = site - 0x7FFFF400
+        word = int.from_bytes(image[off : off + 4], "big")
+        if word != int.from_bytes(clean[off : off + 4], "big"):
+            if word >> 26 != 3:
+                raise PatchError(f"0x{site:08X}: expected a jal into the payload")
+            hooked.append((site, ((word & 0x03FFFFFF) << 2) | 0x80000000))
+    if not hooked:
+        return None
+    flag_va = GATES_VA + 32 * len(hooked)
+    hi, lo = _hi_lo(flag_va)
+    words: list[int] = []
+    for k, (site, target) in enumerate(hooked):
+        first, second = stock_paths[site]
+        words += [0x3C190000 | hi, 0x8F390000 | lo,  # lui t9, hi; lw t9, lo(t9): loaded?
+                  0x13200003, 0,  # beqz t9, stock; nop
+                  J | ((target >> 2) & 0x03FFFFFF), 0,  # j payload (ra: the site's)
+                  first, second]  # fmt: skip
+        gate = GATES_VA + 32 * k
+        off = site - 0x7FFFF400
+        image[off : off + 4] = (JAL | ((gate >> 2) & 0x03FFFFFF)).to_bytes(4, "big")
+    blob = b"".join(w.to_bytes(4, "big") for w in words + [0])  # then the flag word (0)
+    if GATES_ROM + len(blob) > STUB_ROM + STUB_CAVE or any(image[GATES_ROM : GATES_ROM + len(blob)]):
+        raise PatchError("load gates do not fit the stub cave")
+    image[GATES_ROM : GATES_ROM + len(blob)] = blob
+    return flag_va
 
 
 @dataclass(frozen=True)
@@ -83,6 +142,7 @@ class FighterOnlyPatch:
                              "(randomizer off has no generated-output tail)")  # fmt: skip
         image = bytearray(made.rom[:CLEAN_SIZE])
         image[body_build.FILE87_ROM : body_build.FILE87_ROM + body_build.FILE87_SIZE] = made.file87
+        loaded_flag = load_gates(image, clean)
         data = rom.data
         moved = 0
         for base in range(0, CLEAN_SIZE, 0x1000):
@@ -95,7 +155,7 @@ class FighterOnlyPatch:
                 data[off : off + 4] = image[off : off + 4]
                 moved += 1
         for off, (old, new) in transport_edits(
-            made.link_va & ~0x20000000, fighter_build.PAYLOAD_LIMIT, fighter_build.SCRATCH_ROM
+            made.link_va & ~0x20000000, fighter_build.PAYLOAD_LIMIT, fighter_build.SCRATCH_ROM, loaded_flag
         ).items():
             rom.expect_bytes(off, old)
             rom.write_bytes(off, new if isinstance(new, bytes) else bytes.fromhex(new))

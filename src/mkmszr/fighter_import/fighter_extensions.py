@@ -27,9 +27,13 @@ def request_scripts(
 
 def link(
     clean: bytes, mkt: bytes, fighter: FighterDescription, built: Built,
-    move: air_throw.AirThrow | None, slots: tuple[int, ...],
+    move: air_throw.AirThrow | None, slots: tuple[int, ...], *, fixed_gates: bool = True,
 ) -> Built:
-    """Extend a regular linker pass, keeping every new entry visible to relocation."""
+    """Extend a regular linker pass, keeping every new entry visible to relocation.
+
+    ``fixed_gates``: production reaches the ambient tick through the fixed loader's scheduler
+    gate, which runs the native scheduler first; without it (the raw-loaded 16 MiB link,
+    randomizer off) the tick calls the scheduler itself, as the move proofs v10-v14 did."""
     from .fighter_build import PAYLOAD_LIMIT, SCRATCH_ROM, VA_TO_ROM, _guarded
 
     run_moves = [name for name, spec in fighter.specials.items() if spec.get("trigger") == "run_with_block"]
@@ -64,7 +68,7 @@ def link(
             if placed.end >= body_build.SAFE_END:
                 raise ValueError("Ambient effect exceeds the tested fighter art budget")
             file87 += bytes(placed.offset - len(file87)) + placed.data
-        cyber_smoke_ambient.emit(a, lower_px=fighter.ambient_smoke_offset_px, call_scheduler=False)
+        cyber_smoke_ambient.emit(a, lower_px=fighter.ambient_smoke_offset_px, call_scheduler=not fixed_gates)
         cyber_smoke_ambient.emit_puffs(a, art, placed, ticks)
         site = cyber_smoke_ambient.SCHEDULER_SITE - VA_TO_ROM
         _guarded(rom, site + 4, 0, 0)

@@ -264,7 +264,9 @@ def test_product_refuses_a_fighter_file_over_its_budget(monkeypatch: pytest.Monk
 def test_cli_randomizer_off_with_cyber_smoke(tmp_path: Path) -> None:
     """Randomizer off links him as production does (fighter_build.full_build, 2026-11-29): his
     file 0x87 stays in its stock place and the extension hooks (ambient puffs, rope draw, air
-    throw Block press) reach the raw-loaded payload."""
+    throw Block press) reach the raw-loaded payload. The two hooks that run from boot (the
+    scheduler call and the rope draw mask) go through load gates in the stub cave: the payload
+    only once the stub has loaded it (owner report: v01 did not boot)."""
 
     from mkmszr.fighter_import import body_build, cyber_smoke_ambient, lower_air_throw
     from mkmszr.fighter_import import fighter_build as fb
@@ -276,8 +278,23 @@ def test_cli_randomizer_off_with_cyber_smoke(tmp_path: Path) -> None:
     entry = body_build.FILE_TABLE_87
     assert len(rom) == 0x01000000 and rom[entry : entry + 8] == clean[entry : entry + 8]
     payload = range(fb.LINK_VA & ~0x20000000, (fb.LINK_VA & ~0x20000000) + fb.PAYLOAD_LIMIT)
-    for site in (cyber_smoke_ambient.SCHEDULER_SITE, lp.TETHER_DRAW_SITE):
-        word = int.from_bytes(rom[site - fb.VA_TO_ROM : site - fb.VA_TO_ROM + 4], "big")
-        assert word >> 26 == 3 and (((word & 0x03FFFFFF) << 2) | 0x80000000) in payload
+    from mkmszr.patches import fighter_only as fo
+
+    def u32(va: int) -> int:
+        return int.from_bytes(rom[va - fb.VA_TO_ROM : va - fb.VA_TO_ROM + 4], "big")
+
+    flag = fo.GATES_VA + 64
+    assert u32(flag) == 0  # set at run time by the stub after the load
+    stub = [u32(fo.STUB_VA + 4 * k) for k in range(21)]
+    assert stub[13:16] == [0x3C01800A, 0x24080001, 0xAC28A224]  # loaded flag = 1, after the load
+    stock = {cyber_smoke_ambient.SCHEDULER_SITE: [0x0800A184, 0],  # j scheduler
+             lp.TETHER_DRAW_SITE: [0x03E00008, 0x30420040]}  # jr ra; andi v0, v0, 0x40
+    for k, site in enumerate(stock):
+        gate = fo.GATES_VA + 32 * k
+        assert u32(site) == 0x0C000000 | ((gate >> 2) & 0x03FFFFFF)  # jal gate
+        words = [u32(gate + 4 * i) for i in range(8)]
+        assert words[:4] == [0x3C19800A, 0x8F39A224, 0x13200003, 0]  # loaded?
+        assert words[4] >> 26 == 2 and (((words[4] & 0x03FFFFFF) << 2) | 0x80000000) in payload
+        assert words[6:] == stock[site]
     at = lower_air_throw.BLOCK_PRESS_SLOT - fb.VA_TO_ROM
     assert int.from_bytes(rom[at : at + 4], "big") & ~0x20000000 in payload
