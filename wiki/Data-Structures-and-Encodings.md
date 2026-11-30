@@ -130,6 +130,26 @@ The floors a fighter stands on are polylines held in a per-stage table:
 - **Ledge branch.** For a falling fighter whose head passes a flag-`0x800` region's level, the ledge branch snaps the actor to the nearest region end (x and y), sets its floor, clears `+0x6B2`, plays sound `0x13` and installs `0x80025E48` through `0x80032CD4`. That routine requests player state 1 (controller `+0x6DC = 1`) and restarts the process at its live dispatch `0x80028F3C`. State 1 being the ledge hang is a strong inference (consistent with the observed hang), not traced.
 - **Moving platforms.** These are a separate scan (`0x800258FC`), as are attach objects (`0x80026D40`).
 
+## Stage geometry file (minimap investigation, 2026-11-30)
+
+**Static-confirmed layout and loader; table semantics as labelled.** Owner request: is a real-time minimap feasible? The floor regions above come from a per-stage geometry file. The stage loader loads it (Temple: file `0x65`, loaded by `0x8000E438..0x8000E450`), and the parser at `0x80002C54..0x80002D68` installs it. The file is an LZW package (flag 1) that starts with magic `0x00112233`, followed by five counted tables and a final word:
+
+| # | Record | Pointer → | Count → | Meaning |
+|---:|---:|---|---|---|
+| A | `0x3C` | `0x802E729C` | `0x802C0D58` | **Solid blocks** (Static-confirmed, `0x80025498` from the floor scan): centre x `+0x00`, bottom y `+0x04`, centre z `+0x08`, width `+0x0C` (x and z use ±width/2), height `+0x10` upward; enable bytes `0x800C2458[i]`; flag `+0x18 & 0x8000` selects a variant. An actor inside is pushed back using its previous position. Walls, pillars and steps. |
+| F | `0xB8` | `0x800C2568` | `0x80290998` | **Floors** (see Stock floor regions). Correction: each point is 8 bytes, `dx`, `dy` and a further word, not 4. |
+| C | `0xB8` | `0x80111FF0` | `0x80291C04` | Read by the floor scan (`0x80024C7C`) and others. Same record size as floors; Temple's one record is a vertical run at the central shaft. **Hypothesis:** moving platforms or lifts. |
+| D | `0x3C` | `0x801114F4` | `0x802E8228` | Boxes read outside the floor scan (`0x80036110`, `0x8003AE24..`, `0x80063DE4`, `0x80065C3C`). Meaning **Pending** (trigger or camera regions are candidates). |
+| E | `0x18` | `0x802E7DA4` | `0x802E7238` | Small boxes; `0x80024F74` picks the record on the actor's level (nearest y), then the nearest by x. Meaning **Pending** (per-level markers). |
+
+Final word → `0x801AE6F0`; `0x802C0FA8` receives the address after it.
+
+**Files.** Each main or boss stage's geometry file sits right after its image bank: `0x2C`, `0x35`, `0x3A`, `0x41`, `0x48`, `0x4E`, `0x65` (Temple), `0x6F`, `0x74`, `0x7A`, `0x7F`, `0x86`. All decode with the same parser. Floor and block z is 0, or within ±10, everywhere except file `0x7F` (13 depths from −677 to 3532; the stage with walkways).
+
+**Temple (file `0x65`, `0x1A40` bytes): A 26, F 10, C 1, D 33, E 47.** Floors lie on three levels, y −3104 (upper room), 0 (ground) and 1923 (lower hall), x −8376..3812. Two tall solid blocks (A6, A7, about 2,700 high) flank the central vertical run C0, which looks like the shaft between the levels. The four Herbs (fixed8 positions `>> 8`) sit 50 units below a floor each, so items and geometry share coordinates. A side-view render matches a two-floor hall with an upper room. That shape is an inference, not yet compared with the stage by the owner.
+
+**Minimap feasibility.** Floors and solid blocks are clean polylines and boxes in world units. A build-time extractor can turn them into a compact per-stage line list (Temple about 70 segments). Still open: runtime line drawing (quad primitive or a pre-rendered texture), memory, clipping around the player, the C/D/E semantics, doors (scripted per stage), and Wind's depth layers.
+
 ## Permanent image package
 
 **Static-confirmed** (loader `0x80002DC8`; checked byte-for-byte against a gameplay save state for file `0x5D`). Stage and common image banks (global files such as `0x5D` common, `0x5E` title, `0x5F` and the per-stage banks; flag `1` in the file table) are LZW packages (see [ROM overlay and resource map](ROM-Overlay-and-Resource-Map)). They decode to:
