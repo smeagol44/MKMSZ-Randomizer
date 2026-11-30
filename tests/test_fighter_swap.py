@@ -36,7 +36,10 @@ SEKTOR_BUILD_SHA256 = "e35df9c55330ff6d2ce2d19fab7c357c421e3b0884f3a4a7826ca62df
 # 2026-11-30: every randomizer build carries the Mana recharge upgrade (before: b96ad250...)
 # 2026-11-30: the Mana marks by the Ice bar, then BOX 1 2 3 4, then shadowless 5x5 marks
 # (before: b8cabc6b..., cd46348a..., 751a2d3d...)
-SEKTOR_CLI_SHA256 = "35d0003f98b02414217371696285529157800c364a4d613a8bed2d6e6e94e4e9"
+# 2026-11-30: Sektor's effects reuse a per-stage texture-slot pool (description effect_slot_pool;
+# his missile trail walked texture storage down). Before: SEKTOR_CLI_UNPOOLED_SHA256.
+SEKTOR_CLI_SHA256 = "0b8b9803c6c248229f66437cfcb048d9bb26c2011ef1d08b8445e811c6d8c0bd"
+SEKTOR_CLI_UNPOOLED_SHA256 = "35d0003f98b02414217371696285529157800c364a4d613a8bed2d6e6e94e4e9"
 
 
 def test_config_accepts_the_fighters_and_requires_classic_specials() -> None:
@@ -123,6 +126,17 @@ def test_cli_sektor_build_is_pinned(tmp_path: Path) -> None:
     assert main(["--mkt-rom", DONOR, "--seed", "SEKTOR-PROD-1", "--debug-all-keys",
                  "--fighter", "sektor", CLEAN, str(out)]) == 0  # fmt: skip
     assert hashlib.sha256(out.read_bytes()).hexdigest() == SEKTOR_CLI_SHA256
+
+
+@needs_roms
+def test_without_the_slot_pool_the_sektor_build_is_the_earlier_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from mkmszr.fighter_import import effects
+
+    monkeypatch.setattr(effects, "SLOT_POOL", False)
+    out = tmp_path / "sektor.z64"
+    assert main(["--mkt-rom", DONOR, "--seed", "SEKTOR-PROD-1", "--debug-all-keys",
+                 "--fighter", "sektor", CLEAN, str(out)]) == 0  # fmt: skip
+    assert hashlib.sha256(out.read_bytes()).hexdigest() == SEKTOR_CLI_UNPOOLED_SHA256
 
 
 # Reptile through the product option: the CLI output equals the owner-validated composition
@@ -257,7 +271,9 @@ def test_cyber_smoke_cli_composition(tmp_path: Path) -> None:
     # 2026-11-30: Mana recharge upgrade; Invisibility cancels on recast and pauses Ice recharge
     # (before: a7bba06c...); then the Mana marks by the Ice bar (before: 8a65212f...), BOX 1 2 3 4
     # (before: baef0e26...), shadowless 5x5 marks (before: 330d2e5f...)
-    assert hashlib.sha256(rom).hexdigest() == "5c9474da785f8c55079788e0a02cc789999189512fe2dd23f0bb9131785b29d4"
+    # 2026-11-30: a new puff burst only once no puff is alive (cyber_smoke_ambient.PUFF_GAP; idle
+    # puffs walked texture storage down to nothing); before: SMOKE_CLI_NO_GAP_SHA256
+    assert hashlib.sha256(rom).hexdigest() == "96ee6934312b1c32abdcc77b3e4948f4aeaa46e4112d4b91e22b2e0bc90318e7"
     start = fs._be32(rom, body_build.FILE_TABLE_87)
     end = fs._be32(rom, body_build.FILE_TABLE_87 + 4)
     assert end - start <= body_build.PRODUCT_END
@@ -318,3 +334,19 @@ def test_cli_randomizer_off_with_cyber_smoke(tmp_path: Path) -> None:
         assert words[6:] == stock[site]
     at = lower_air_throw.BLOCK_PRESS_SLOT - fb.VA_TO_ROM
     assert int.from_bytes(rom[at : at + 4], "big") & ~0x20000000 in payload
+
+
+SMOKE_CLI_NO_GAP_SHA256 = "5c9474da785f8c55079788e0a02cc789999189512fe2dd23f0bb9131785b29d4"
+
+
+@needs_roms
+def test_without_the_puff_gap_the_smoke_build_is_the_earlier_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from mkmszr.fighter_import import cyber_smoke_ambient
+
+    monkeypatch.setattr(cyber_smoke_ambient, "PUFF_GAP", False)
+    output = tmp_path / "smoke.z64"
+    assert main([
+        CLEAN, str(output), "--mkt-rom", DONOR, "--seed", "SMOKE-COMPOSITION-1",
+        "--edition-name", "SMOKE", "--fighter", "cyber-smoke", "--debug-all-keys",
+    ]) == 0
+    assert hashlib.sha256(output.read_bytes()).hexdigest() == SMOKE_CLI_NO_GAP_SHA256

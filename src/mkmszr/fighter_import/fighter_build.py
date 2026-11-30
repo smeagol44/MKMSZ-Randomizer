@@ -807,7 +807,7 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
             report.setdefault("strike_records", []).append((move, records))
     if effect_art:
         effects.emit_spawn(a)
-        effects.emit_process(a, render_position=bool(fx_info))  # (Reptile's fire: as accepted)
+        effects.emit_process(a, render_position=bool(fx_info), pool=d.effect_slot_pool)  # (Reptile's fire: as accepted)
         while a.pc() & 3:
             a.nop()
         for fx, (art_fx, placed, spec) in effect_art.items():
@@ -817,10 +817,12 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
         dx, dy = lp.homing_of(projectile_of[move], lp.ArtLayout(0, 0, None, 0, 0, 0)).marker_offset
         effects.emit_spawn(a, f"{move}_marker_spawn", process=f"{move}_marker")
         effects.emit_process(a, f"{move}_marker", follow=(f"{move}_follow", f"{move}_heartbeat", dx, dy),
-                             render_position=True)  # fmt: skip
+                             render_position=True, pool=d.effect_slot_pool)  # fmt: skip
         while a.pc() & 3:
             a.nop()
         effects.emit_descriptor(a, f"{move}_marker_desc", placed, mark, 1, mkt_effects.EFFECT_RESERVE)
+    if (effect_art or marker_art) and d.effect_slot_pool:
+        effects.emit_slot_pool(a)
     host.emit_sound_player(a)
     if "reel_sounds" in report:
         host.emit_sound_player(a, "play_track_defaults", track_defaults=True)

@@ -244,5 +244,6 @@
     "straight_rocket": "0x800AB250",
     "double_rocket": "0x800AB26C",
     "homing_rocket": "0x800AB288"
-  }
+  },
+  "effect_slot_pool": true
 }

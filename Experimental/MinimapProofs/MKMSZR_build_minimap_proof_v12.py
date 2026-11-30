@@ -59,10 +59,21 @@ def stock_keys() -> dict[int, set[int]]:
     return out
 
 
-def build(clean: bytes, mkt: bytes, fighter: str = "cyber-smoke") -> tuple[bytes, dict]:
+def build(clean: bytes, mkt: bytes, fighter: str = "cyber-smoke", *, effects_as_built: bool = True) -> tuple[bytes, dict]:
+    """``effects_as_built``: the fighter's effects as v12 was built (before the puff gap and the
+    slot pool, 2026-11-30), so the recorded hash reproduces; v13 passes False."""
+
+    from mkmszr.fighter_import import cyber_smoke_ambient, effects
+
     v11.SCREEN_Y = SCREEN_Y
     v11.PACK_ROM = PACK_ROM
-    base = off_rom(clean, mkt, fighter)
+    saved = cyber_smoke_ambient.PUFF_GAP, effects.SLOT_POOL
+    if effects_as_built:
+        cyber_smoke_ambient.PUFF_GAP, effects.SLOT_POOL = False, False
+    try:
+        base = off_rom(clean, mkt, fighter)
+    finally:
+        cyber_smoke_ambient.PUFF_GAP, effects.SLOT_POOL = saved
     rom = bytearray(base)
     keys = stock_keys()
     records, images = {}, {}

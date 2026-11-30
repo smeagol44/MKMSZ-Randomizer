@@ -258,6 +258,11 @@ What the data shows:
 - **Build differences only.** The stock key and crystal records are green. The resident words replace orphaned legal text at `0x800AEE34`, guarded against the clean bytes; this build also composes boot branding, which repoints all 13 legal strings. The pack sits in the free 64 KiB block at ROM `0xFE0000`.
 - **Check.** As v11 in the MIPS evaluator: the windows of all eight stages equal the reference; the reset handling and the readout behave the same.
 - **Proof** `MKMSZR_minimap_randomizer-off_proof_v12.z64`, SHA-256 `bb02fb6b6ad6edcc66d2fe5e4192efd3038320d21f048d18bfa54524cc7db1f6`, CRC1/CRC2 `0xEF99E68C / 0x0BAEF997`.
+- **Runtime result (owner):** the readout fell steadily to 1 KiB in Temple with no input. The cause is Cyber Smoke's ambient puffs, not the minimap ([Fighter recompiler status](Fighter-Recompiler-Status#cyber-smoke-ambient-puffs-exhaust-texture-storage-2026-11-30)). The v12 builder now builds with the effects as they were (`effects_as_built`), so the recorded hash still reproduces.
+
+**Minimap proof v13 (2026-11-30): Implementation/static confirmed; runtime Pending the owner.** v12's build on the effects fix (Cyber Smoke's puff gap, Sektor's slot pool), to watch the readout stay level. Builder `MKMSZR_build_minimap_proof_v13.py --fighter cyber-smoke|sektor`.
+- `MKMSZR_minimap_randomizer-off-cyber-smoke_proof_v13.z64`, SHA-256 `98a4b6a0bfbe5fc28299a8fa5414c0f9a274c391161e97af8fb3ffb7dbdcc1b9` (base `056c823d...`).
+- `MKMSZR_minimap_randomizer-off-sektor_proof_v13.z64`, SHA-256 `c732271f1343abf33662bb2e15c9396fddef8c758970cf2af43f7e3dfbcd39c7` (base `e2906cfd...`).
 
 ## Permanent image package
 
