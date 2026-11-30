@@ -99,6 +99,9 @@ LIT_BIT = 0x1000
 
 
 ICE_FULL = 0xA6  # the Ice meter's maximum (stock cap 0x8005C3C4, Mana pickup 0x80038A58)
+# Invisibility rules (owner, 2026-11-30). Off reproduces the builds accepted before them.
+STEALTH_RECAST_CANCELS = True  # recasting ends it, free (else the recast is refused)
+STEALTH_PAUSES_RECHARGE = True  # Ice gained while invisible is dropped
 
 def emit_gate_condition(a: Assembler, label: str, gate_va: int, cost: int,
                         default: int | None = None, alive: tuple[str, ...] = (),
@@ -1623,11 +1626,12 @@ def emit_stealth_timer(a: Assembler, label: str, period: int, drain: int) -> Non
     a.label(label)
     host.load_controller(a)
     a.lw("s2", CTRL_ARG, "s0")  # the generation it was started for
-    a.lui("a0", hi(PLAYER_CTRL))
-    a.lw("a0", lo(PLAYER_CTRL), "a0")
-    a.lhu("t0", CTRL_ICE, "a0")
-    a.la("t1", label + "_last")
-    a.sw("t0", 0, "t1")  # the meter after the cast
+    if STEALTH_PAUSES_RECHARGE:
+        a.lui("a0", hi(PLAYER_CTRL))
+        a.lw("a0", lo(PLAYER_CTRL), "a0")
+        a.lhu("t0", CTRL_ICE, "a0")
+        a.la("t1", label + "_last")
+        a.sw("t0", 0, "t1")  # the meter after the cast
     a.label(label + "_tick")
     a.li("a0", period)
     a.jal(F_SLEEP)
@@ -1640,23 +1644,25 @@ def emit_stealth_timer(a: Assembler, label: str, period: int, drain: int) -> Non
     a.andi("t0", "t0", STEALTH_BIT)
     a.beqz("t0", label + "_exit")  # already ended (a hit)
     a.lhu("t0", CTRL_ICE, "a0")
-    # No recharge while invisible (owner, 2026-11-30): pay from the lower of the meter and
-    # what this timer last left, so points gained since are dropped and spending still
-    # counts; a refill to full (a Mana spark) is kept.
-    a.slti("t1", "t0", ICE_FULL)
-    a.beqz("t1", label + "_pay")
-    a.la("t2", label + "_last")
-    a.lw("t3", 0, "t2")
-    a.slt("t1", "t3", "t0")
-    a.beqz("t1", label + "_pay")
-    a.move("t0", "t3")
-    a.label(label + "_pay")
+    if STEALTH_PAUSES_RECHARGE:
+        # No recharge while invisible (owner, 2026-11-30): pay from the lower of the meter
+        # and what this timer last left, so points gained since are dropped and spending
+        # still counts; a refill to full (a Mana spark) is kept.
+        a.slti("t1", "t0", ICE_FULL)
+        a.beqz("t1", label + "_pay")
+        a.la("t2", label + "_last")
+        a.lw("t3", 0, "t2")
+        a.slt("t1", "t3", "t0")
+        a.beqz("t1", label + "_pay")
+        a.move("t0", "t3")
+        a.label(label + "_pay")
     a.slti("t1", "t0", drain)
     a.bnez("t1", label + "_end")
     a.addiu("t0", "t0", -drain)
     a.sh("t0", CTRL_ICE, "a0")
-    a.la("t1", label + "_last")
-    a.sw("t0", 0, "t1")
+    if STEALTH_PAUSES_RECHARGE:
+        a.la("t1", label + "_last")
+        a.sw("t0", 0, "t1")
     a.beq("zero", "zero", label + "_tick")
     a.label(label + "_end")
     a.jal_label(label + "_undo")
@@ -1689,5 +1695,6 @@ def emit_stealth_timer(a: Assembler, label: str, period: int, drain: int) -> Non
     a.nop()
     a.label(label + "_gen")
     a.raw(0)
-    a.label(label + "_last")
-    a.raw(0)
+    if STEALTH_PAUSES_RECHARGE:
+        a.label(label + "_last")
+        a.raw(0)
