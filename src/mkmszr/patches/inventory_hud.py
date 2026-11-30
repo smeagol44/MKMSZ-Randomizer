@@ -166,10 +166,14 @@ PORTRAIT_DONORS = (
     (0x6E, (0x3AE, 0x3AF, 0x3AD)),  # Crystals 20..22
 )
 
+# Labels are emitted in item-ID order and numbered in progression order. Wind's IDs are not in
+# progression order: its second key location awards 0x10 (Triangle, opens the second door) and
+# its third awards 0x0F (Three Bars, the third door), stock callback 0x802F2CB4 (owner, 2026-11-30).
+LABEL_NUMBERS = {"WIND": (1, 3, 2)}
 LABELS = tuple(
     f"{group}{index}"
     for group in ("WIND", "EARTH", "WATER", "FIRE", "PRISON", "BRIDGE", "CRYS")
-    for index in (1, 2, 3)
+    for index in LABEL_NUMBERS.get(group, (1, 2, 3))
 )
 TITLES = (
     "WIND ICON",
