@@ -51,9 +51,9 @@ def test_more_mana_than_the_ladder_is_refused() -> None:
 def test_each_collected_spark_shortens_the_countdown() -> None:
     locations = ((0x24, 0), (0x24, 1), (0x3C, 6))
     assert _restart(locations, {}) == 3  # stock: a point every 5 passes
-    assert _restart(locations, {0x24: 0b10}) == 1
-    assert _restart(locations, {0x24: 0b11}) == 0
-    assert _restart(locations, {0x24: 0b11, 0x3C: 1 << 6}) == -1  # a point every pass
+    assert _restart(locations, {0x24: 0b10}) == 2  # 8 ticks
+    assert _restart(locations, {0x24: 0b11}) == 1  # 6 ticks
+    assert _restart(locations, {0x24: 0b11, 0x3C: 1 << 6}) == 0  # 4 ticks
     assert _restart(locations, {0x24: ~0b11 & 0xFFFFFFFF, 0x3C: ~(1 << 6) & 0xFFFFFFFF}) == 3
 
 

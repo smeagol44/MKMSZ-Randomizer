@@ -656,7 +656,7 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
         alive: tuple[str, ...] = ()
         if move in per_move:
             alive = (f"{move}_alive", *(f"{m}_alive" for m in shared_limit))
-        refuse = (lower_special.CTRL_STEALTH, lower_special.STEALTH_BIT) if "stealth" in tune else None
+        cancel = (lower_special.CTRL_STEALTH, lower_special.STEALTH_BIT, f"{move}_stealth_undo") if "stealth" in tune else None
         relocates = any(s["op"] == "relocate" for s in _all_steps(steps))
         held_cond = next((c for c in programs[move].command.get("conditions", []) if c["kind"] == "held_for"), None)
         held = None
@@ -667,7 +667,7 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
                                           target_range=lower_special.RELOCATE_RANGE if relocates
                                           or "homing" in projectile_of.get(move, {}) else None,
                                           held=held,
-                                          alive=alive, refuse_if=refuse,
+                                          alive=alive, cancel_if=cancel,
                                           airborne=bool(tune.get("airborne") or tune.get("air_start")))  # fmt: skip
         g = group_of.get(move)
         meanings = {s["strike"]["reaction"] for s in _all_steps(steps) if s["op"] == "strike"}

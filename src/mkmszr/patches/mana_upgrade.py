@@ -47,8 +47,8 @@ STOCK_RESTART_ROM = 0x0005CFCC  # 0x8005C3CC addiu t1,zero,3
 STOCK_RESTART = 0x24090003
 
 # Restart value per collected Mana spark: one point every r + 2 passes (2 ticks each).
-# Stock 3 (5 passes); the owner's ladder: 3, 2, then 1 pass per point.
-RESTART_BY_LEVEL = (3, 1, 0, -1)
+# Owner ladder (v02): 10 (stock), 8, 6, 4 ticks per point.
+RESTART_BY_LEVEL = (3, 2, 1, 0)
 
 MODULE_K0 = KEY_STAGE_TABLE_K0 + KEY_STAGE_TABLE_ALLOC_SIZE  # 0x801B0990
 MODULE_ALLOC_SIZE = 0x80

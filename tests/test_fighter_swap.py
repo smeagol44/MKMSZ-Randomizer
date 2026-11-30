@@ -33,7 +33,8 @@ SEKTOR_BUILD_SHA256 = "e35df9c55330ff6d2ce2d19fab7c357c421e3b0884f3a4a7826ca62df
 # the ground, common_moves.knockdown_entries); before: 36d00d33...
 # Since 2026-11-30 the first Scorpion's palette (type 0x12) takes the fighter's colours; before: cd620a98...
 # Since 2026-11-30 the Inventory HUD reloads its data when its arena block was reused; before: f79e2655...
-SEKTOR_CLI_SHA256 = "b96ad2507ee672a82e1be811c67f4414cd6ca88efe0fd50cb0e5275b334ed53b"
+# 2026-11-30: every randomizer build carries the Mana recharge upgrade (before: b96ad250...)
+SEKTOR_CLI_SHA256 = "b8cabc6bfa7c1a56f0793331aa1282151da59356c1cdc59c1ebf0436d48bb59b"
 
 
 def test_config_accepts_the_fighters_and_requires_classic_specials() -> None:
@@ -131,7 +132,9 @@ def test_cli_sektor_build_is_pinned(tmp_path: Path) -> None:
 # (with the turn: 96fbf32a...).
 # Since 2026-11-30 the first Scorpion's palette (type 0x12) takes the fighter's colours; before: 1296f815...
 # Since 2026-11-30 the Inventory HUD reloads its data when its arena block was reused; before: c12abc5c...
-REPTILE_CLI_SHA256 = "e8cfdd7d60fd2b2bc4d0e06e85bc246f637f733f6fa82267105175cfaa35f405"
+# 2026-11-30: Mana recharge upgrade; Invisibility cancels on recast and pauses Ice recharge
+# (before: e8cfdd7d...)
+REPTILE_CLI_SHA256 = "b128905e8ef1633245d79160913d710f281494585df8cb98e14e47aa1fa6d478"
 
 
 @needs_roms
@@ -247,7 +250,9 @@ def test_cyber_smoke_cli_composition(tmp_path: Path) -> None:
     # 2026-11-30: the first Scorpion's palette takes his colours (before: fbd023b1...)
     # 2026-11-30: Air Grab is a power (Ice Clone's slot), Invisibility takes Air Ice Blast's,
     # redone icons (owner); before: 443a961d... (the Inventory HUD reload)
-    assert hashlib.sha256(rom).hexdigest() == "a7bba06c02cf2cdf9708a1059671ec7064b112c136d1e50c694eda3f82220e62"
+    # 2026-11-30: Mana recharge upgrade; Invisibility cancels on recast and pauses Ice recharge
+    # (before: a7bba06c...)
+    assert hashlib.sha256(rom).hexdigest() == "8a65212ffd1769e74db8f315fff70e241713c9554d4e731ac31bd24ed33b4874"
     start = fs._be32(rom, body_build.FILE_TABLE_87)
     end = fs._be32(rom, body_build.FILE_TABLE_87 + 4)
     assert end - start <= body_build.PRODUCT_END

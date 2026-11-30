@@ -2,6 +2,20 @@
 
 > **Scope:** living progress page for the fixed [Fighter recompiler plan](Fighter-Recompiler-Plan). It records the current milestone, the task list and acceptance checklist agreed when each milestone starts, debt, owner decisions and baseline identities. Update it in the same PR as the work it records. The plan itself is not edited here.
 
+## Invisibility: recast cancels, and no recharge while invisible (2026-11-30)
+
+**Owner request; Implementation/CI-confirmed; runtime Pending the owner.** Applies to every fighter whose special has `specials.<move>.stealth` (Reptile, Cyber Smoke).
+
+- **Cost** (unchanged): 64 Ice (`0x40`) to cast, then 1 Ice every 6 ticks while invisible (`stealth.period` 6, `drain` 1).
+- **Recast cancels it, free.** The gate condition (`lower_special.emit_gate_condition(cancel_if=...)`) checks the stealth bit (controller `+0x6BC` bit `0x1000`) before any other condition. While it is set, the command calls the move's stealth undo (`<move>_stealth_undo`) and is refused, so nothing is cast or paid. It was refused outright before. MKT's own repeated-cast cancellation (the earlier open item) is the model. The timer process then sees the bit clear and exits without undoing again. Both triggers use the same condition record: Reptile's command and Smoke's private Run-with-Block table.
+- **No Ice recharge while invisible** (owner's choice over a faster drain): each 6-tick step pays from the lower of the meter and what the timer last left (`<move>_stealth_last`), so points the bar process adds in between are dropped. Anything else that spends Ice still counts, and a refill to full (a Mana spark) is kept. This lives in the fighter's timer, not in the Mana hook, so the stock Eye item's stealth, which uses the same controller bit, keeps stock recharge. Length from a full meter: about 10 s (102 Ice after the cast at 1 per 6 ticks) at every Mana level. Before, recharge ran during it: about 25 s with no sparks, and with the v02 Mana ladder, endless from 2 sparks.
+- **Tests:** `tests/test_stealth_cancel.py` runs the gate and the timer in the MIPS evaluator. Pins: Reptile CLI `b128905e...`, Smoke composition `8a65212f...`, Sektor CLI `b8cabc6b...` (Mana hook only).
+
+| Test ROM | SHA-256 | Contents | State |
+|---|---|---|---|
+| `MKMSZR_reptile-invisibility_common_proof_v01.z64` | `163ed6ce1cfd7e5ab8aac3a93640e8c117dda611e9820946e411d1ccf781f48e` | Reptile specials proof harness (builder `MKMSZR_build_reptile-specials_proof_v25.py` on the current code: debug stage select, max EXP). Invisibility U,D + HK: cast, wait (no recharge), recast to cancel (no Ice paid). | Pending (owner test) |
+| `MKMSZR_mana-recharge_cyber-smoke_full-seed_build_v01.z64` | `075e89af339e1e4d13bef5a807ee4b2b4b4905edfe20e89eab5894e0f215683c` | Product Cyber Smoke, seed `MANA-131`, Mana v02. Invisibility (hold Block, Up, Up, Run) needs his fourth power. | Pending (owner test) |
+
 ## Cyber Smoke: Air Grab becomes a power; Invisibility moves; better icons (2026-11-30)
 
 **Owner request:** the air grab should be a power, the fifth; Invisibility the fourth; the rest kept as is; and better icons.
