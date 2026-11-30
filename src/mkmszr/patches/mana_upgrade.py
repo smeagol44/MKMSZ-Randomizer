@@ -71,8 +71,8 @@ GLYPH_DRAW_VA = 0x80073CEC  # (palette descriptor, texture id, x, y; 0x10(sp) = 
 ICE_BLUE_PALETTE = 0x800B1E68  # stock 16-colour descriptor: colour 1 light blue, 15 navy
 GLYPH_MINUS = 0x401  # "11f": 2 px and its shadow, 1 row
 GLYPH_I = 0x3DA  # "1f": 1 px and its shadow, 7 rows
-MARKS_X = 134
-MARKS_Y = 25
+MARKS_X = 101  # owner screenshot: the Ice bar's frame ends near x 96 and centres near y 30
+MARKS_Y = 27
 MARK_STEP = 7
 
 COUNT_K0 = 0x801B0880  # the retired rainbow-wrapper slot (rainbow is no longer composed)

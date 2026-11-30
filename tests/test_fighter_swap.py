@@ -34,8 +34,8 @@ SEKTOR_BUILD_SHA256 = "e35df9c55330ff6d2ce2d19fab7c357c421e3b0884f3a4a7826ca62df
 # Since 2026-11-30 the first Scorpion's palette (type 0x12) takes the fighter's colours; before: cd620a98...
 # Since 2026-11-30 the Inventory HUD reloads its data when its arena block was reused; before: f79e2655...
 # 2026-11-30: every randomizer build carries the Mana recharge upgrade (before: b96ad250...)
-# 2026-11-30: the Mana marks by the Ice bar (before: b8cabc6b...)
-SEKTOR_CLI_SHA256 = "cd46348a6dbb85e4dad3989220c32369d11641a15f44a97da36c0a1fd748e830"
+# 2026-11-30: the Mana marks by the Ice bar, then BOX 1 2 3 4 (before: b8cabc6b..., cd46348a...)
+SEKTOR_CLI_SHA256 = "751a2d3dc51b47429b938dfb3137f2c38390473a0eae5bb06dcc128fa3c914c9"
 
 
 def test_config_accepts_the_fighters_and_requires_classic_specials() -> None:
@@ -135,8 +135,8 @@ def test_cli_sektor_build_is_pinned(tmp_path: Path) -> None:
 # Since 2026-11-30 the Inventory HUD reloads its data when its arena block was reused; before: c12abc5c...
 # 2026-11-30: Mana recharge upgrade; Invisibility cancels on recast and pauses Ice recharge
 # (before: e8cfdd7d...)
-# 2026-11-30: the Mana marks by the Ice bar (before: b128905e...)
-REPTILE_CLI_SHA256 = "14c4aad77163ba48af6623455435926cf5eea9d19ce137b3681fa64d9046af0a"
+# 2026-11-30: the Mana marks by the Ice bar, then BOX 1 2 3 4 (before: b128905e..., 14c4aad7...)
+REPTILE_CLI_SHA256 = "690cc83f20db23eb2695487dde10cc4c4c566be05121eb1c4f9da149824fa6df"
 
 
 @needs_roms
@@ -253,8 +253,9 @@ def test_cyber_smoke_cli_composition(tmp_path: Path) -> None:
     # 2026-11-30: Air Grab is a power (Ice Clone's slot), Invisibility takes Air Ice Blast's,
     # redone icons (owner); before: 443a961d... (the Inventory HUD reload)
     # 2026-11-30: Mana recharge upgrade; Invisibility cancels on recast and pauses Ice recharge
-    # (before: a7bba06c...); then the Mana marks by the Ice bar (before: 8a65212f...)
-    assert hashlib.sha256(rom).hexdigest() == "baef0e269a8927ec27f06abee610b79c75908c06e273e072b02de20b2baff904"
+    # (before: a7bba06c...); then the Mana marks by the Ice bar (before: 8a65212f...), BOX 1 2 3 4
+    # (before: baef0e26...)
+    assert hashlib.sha256(rom).hexdigest() == "330d2e5fa7774f83d74f6c6b9614f2dc03668ef166b59812f11a17c2e531391b"
     start = fs._be32(rom, body_build.FILE_TABLE_87)
     end = fs._be32(rom, body_build.FILE_TABLE_87 + 4)
     assert end - start <= body_build.PRODUCT_END
