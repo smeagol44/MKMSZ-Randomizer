@@ -68,6 +68,18 @@ INVENTORY_SLOTS = 10
 EMPTY_ITEM = 0xFFFFFFFF
 
 CLEAR, ROOM, SHAFT, LINE, ROPE, ITEM, KEY, PLAYER, ENEMY, BORDER = range(10)
+
+# Later proofs (v10+): a stage region drawn elsewhere on the map, {geometry file: (x0, y0, x1, y1,
+# dx, dy)}. With REGIONS off (v07..v09) records and payload are exactly v07's.
+REGIONS = False
+RELOCATE: dict[int, tuple[int, int, int, int, int, int]] = {}
+
+
+def relocated(fid: int, x: int, y: int) -> tuple[int, int]:
+    r = RELOCATE.get(fid)
+    if r and r[0] <= x <= r[2] and r[1] <= y <= r[3]:
+        return x + r[4], y + r[5]
+    return x, y
 WIN, CX, CY = v06.WIN, v06.CX, v06.CY
 TILE_W, TILE_H, TILES = v06.TILE_W, v06.TILE_H, v06.TILES
 MUL, SHIFT = v06.MUL, v06.SHIFT
@@ -171,12 +183,35 @@ def stage_record(rom: bytes, name: str, stage: int, fid: int, style: str, keys) 
     """+0 ox, +4 oy, +8 w, +0xA h, +0xC items, +0xE row table, +0x10 keys (offsets from the record)."""
 
     items = stage_pickups(rom, stage)
-    image, ox, oy, w, h = rooms_map(rom, fid, items) if style == ROOMS else open_map(rom, fid)
+    stock_geometry, stock_ropes = v06.geometry, v06.ropes
+    if fid in RELOCATE:
+        items = [(*relocated(fid, x, y), c) for x, y, c in items]
+
+        def moved_geometry(r: bytes):
+            segs, blocks = stock_geometry(r)
+            out_segs = []
+            for ax, ay, bx, by in segs:
+                (ax2, ay2), (bx2, by2) = relocated(fid, ax, ay), relocated(fid, bx, by)
+                out_segs.append((ax2, ay2, bx2, by2) if (ax2 - ax, ay2 - ay) == (bx2 - bx, by2 - by) else (ax, ay, bx, by))
+            out_blocks = []
+            for x0, y0, x1, y1 in blocks:
+                (x0b, y0b), (x1b, y1b) = relocated(fid, x0, y0), relocated(fid, x1, y1)
+                out_blocks.append((x0b, y0b, x1b, y1b) if (x0b - x0, y0b - y0) == (x1b - x1, y1b - y1) else (x0, y0, x1, y1))
+            return out_segs, out_blocks
+
+        def moved_ropes(r: bytes):
+            return [(*relocated(fid, x, y), length, active) for x, y, length, active in stock_ropes(r)]
+
+        v06.geometry, v06.ropes = moved_geometry, moved_ropes
+    try:
+        image, ox, oy, w, h = rooms_map(rom, fid, items) if style == ROOMS else open_map(rom, fid)
+    finally:
+        v06.geometry, v06.ropes = stock_geometry, stock_ropes
     rows = rle_rows(image, w, h)
     assert decode_rows(rows, w) == image
     item_blob = b"".join(struct.pack(">iihh", x, y, c, 0) for x, y, c in items) + struct.pack(">iihh", 0, 0, 0, 0)
     key_blob = b"".join(struct.pack(">HH", item, bit) for item, bit in keys) + struct.pack(">HH", 0, 0)
-    head = 0x14
+    head = 0x2C if REGIONS else 0x14
     items_at = head
     keys_at = (items_at + len(item_blob) + 3) & ~3
     table_at = keys_at + len(key_blob)
@@ -186,7 +221,9 @@ def stage_record(rom: bytes, name: str, stage: int, fid: int, style: str, keys) 
         offsets.append(runs_at + len(runs))
         runs += r
     assert runs_at + len(runs) < 0x10000
-    rec = bytearray(struct.pack(">iiHHHHH", ox, oy, w, h, items_at, table_at, keys_at)).ljust(head, b"\0")
+    rec = bytearray(struct.pack(">iiHHHHH", ox, oy, w, h, items_at, table_at, keys_at)).ljust(0x14, b"\0")
+    if REGIONS:  # +0x14 x0, y0, x1, y1, dx, dy (an empty region never matches)
+        rec += struct.pack(">6i", *RELOCATE.get(fid, (1, 0, 0, 0, 0, 0)))
     rec += item_blob
     rec = rec.ljust(keys_at, b"\0") + key_blob
     rec += b"".join(struct.pack(">H", o) for o in offsets) + runs
@@ -273,6 +310,10 @@ def emit(records: dict[int, bytes]) -> tuple[bytes, dict[str, int]]:
     a.move("s5", "zero")
     a.move("s6", "zero")
     a.sra("a0", "a0", 8)
+    if REGIONS:
+        a.sra("a1", "s1", 8)
+        a.jal_label("xform")
+        a.sll("s1", "a1", 8)
     a.jal_label("to_px")
     a.addiu("s5", "v0", -CX)
     a.sra("a0", "s1", 8)
@@ -362,6 +403,10 @@ def emit(records: dict[int, bytes]) -> tuple[bytes, dict[str, int]]:
     a.lw("t2", 0, "t2")
     a.addu("s3", "t2", "t1")
     a.lw("a0", 0, "s3")
+    if REGIONS:
+        a.lw("a1", 4, "s3")
+        a.jal_label("xform")
+        a.move("s2", "a1")  # top y, moved
     a.jal_label("to_px")
     a.move("s1", "v0")
     a.lw("t0", 0xC, "s3")
@@ -369,7 +414,10 @@ def emit(records: dict[int, bytes]) -> tuple[bytes, dict[str, int]]:
     a.sll("t0", "t0", 3)
     a.addu("t0", "s3", "t0")
     a.lh("s4", 0x3A, "t0")
-    a.lw("a0", 4, "s3")
+    if REGIONS:
+        a.move("a0", "s2")
+    else:
+        a.lw("a0", 4, "s3")
     a.addu("s4", "s4", "a0")
     a.jal_label("to_py")
     a.move("s2", "v0")
@@ -423,6 +471,10 @@ def emit(records: dict[int, bytes]) -> tuple[bytes, dict[str, int]]:
     a.lw("a0", 0x2C, "t1")
     a.sra("a0", "a0", 8)
     a.lw("s1", 0x30, "t1")
+    if REGIONS:
+        a.sra("a1", "s1", 8)
+        a.jal_label("xform")
+        a.sll("s1", "a1", 8)
     a.jal_label("to_px")
     a.move("s2", "v0")
     a.sra("a0", "s1", 8)
@@ -538,6 +590,28 @@ def emit(records: dict[int, bytes]) -> tuple[bytes, dict[str, int]]:
     a.label("addr_out")
     a.jr_ra()
     a.nop()
+    if REGIONS:
+        a.label("xform")  # leaf: (a0, a1) world -> moved when inside the record's region; t8/t9
+        a.lw("t8", 0x20, "s7")
+        a.lw("t9", 0x14, "t8")
+        a.slt("t9", "a0", "t9")
+        a.bnez("t9", "xform_out")
+        a.lw("t9", 0x1C, "t8")
+        a.slt("t9", "t9", "a0")
+        a.bnez("t9", "xform_out")
+        a.lw("t9", 0x18, "t8")
+        a.slt("t9", "a1", "t9")
+        a.bnez("t9", "xform_out")
+        a.lw("t9", 0x20, "t8")
+        a.slt("t9", "t9", "a1")
+        a.bnez("t9", "xform_out")
+        a.lw("t9", 0x24, "t8")
+        a.addu("a0", "a0", "t9")
+        a.lw("t9", 0x28, "t8")
+        a.addu("a1", "a1", "t9")
+        a.label("xform_out")
+        a.jr_ra()
+        a.nop()
     a.label("grant_keys")  # leaf; the record's (item, bit) list into empty live slots
     a.lw("t8", 0x20, "s7")
     a.lhu("t0", 0x10, "t8")
