@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib.util
+import itertools
 import struct
 import sys
 from pathlib import Path
@@ -41,11 +42,11 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from mkmszr.checksum import calculate_crc_6102  # noqa: E402
-from mkmszr.data.addresses import FILE_TABLE_ENTRY_SIZE, FILE_TABLE_ROM  # noqa: E402
-from mkmszr.fighter_import.mips import Assembler  # noqa: E402
-from mkmszr.patches import palette as pal  # noqa: E402
-from mkmszr.resource_materialization import decompress_resource_package  # noqa: E402
+from mkmszr.checksum import calculate_crc_6102
+from mkmszr.data.addresses import FILE_TABLE_ENTRY_SIZE, FILE_TABLE_ROM
+from mkmszr.fighter_import.mips import Assembler
+from mkmszr.patches import palette as pal
+from mkmszr.resource_materialization import decompress_resource_package
 
 _spec = importlib.util.spec_from_file_location(
     "projectile_v01", ROOT / "Experimental/FighterRecompilerProofs/MKMSZR_build_generic-projectile_proof_v01.py"
@@ -129,7 +130,7 @@ def primitives(rom: bytes) -> bytes:
     for x0, y0, x1, y1 in blocks:
         out += [(WALL, KIND_H, x0, x1, y0), (WALL, KIND_H, x0, x1, y1), (WALL, KIND_V, x0, y0, y1), (WALL, KIND_V, x1, y0, y1)]
     for pts in floors:
-        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+        for (ax, ay), (bx, by) in itertools.pairwise(pts):
             if ax > bx:
                 (ax, ay), (bx, by) = (bx, by), (ax, ay)
             steps = max(1, abs(by - ay) // 64)
