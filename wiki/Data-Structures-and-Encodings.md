@@ -150,6 +150,12 @@ Final word → `0x801AE6F0`; `0x802C0FA8` receives the address after it.
 
 **Minimap feasibility.** Floors and solid blocks are clean polylines and boxes in world units. A build-time extractor can turn them into a compact per-stage line list (Temple about 70 segments). Still open: runtime line drawing (quad primitive or a pre-rendered texture), memory, clipping around the player, the C/D/E semantics, doors (scripted per stage), and Wind's depth layers.
 
+**Minimap proof v01 (2026-11-30): Implementation/static-simulation confirmed; runtime Pending the owner.** Owner liked the zoomed mock-up (style B, "zoom in a bit more"). Builder `Experimental/MinimapProofs/MKMSZR_build_minimap_proof_v01.py`: clean ROM plus the fighter proofs' v6 harness (debug stage select, max EXP, 16 KiB file-`0x1B` payload at `0xA01AF420`, reloaded at each arena reset).
+- **Drawing.** Four CI8 dynamic texture slots of 48x28 (`0x8001C2B4`; record `+0x08` = 48) make a 96x56 canvas, each tile within TMEM's 2 KB. Each bar-process pass, the CPU clears them through the uncached backing, draws pre-baked spans (Temple's floors and block outlines) and dots (static Herbs, live enemies of process class 2..4 from list `0x80111EAC`, Sub-Zero at the centre), then shows the tiles with `0x80073CEC` and an 8-colour palette in the payload. Zoom 1/64 pixel per world unit; Temple (stage 0) only.
+- **Hook.** `0x8005CDCC` (`jal 0x8001EAE4`, the BOX indicator's site, stock in a clean ROM) → KSEG0 trampoline `0x8009A200` → KSEG1 payload, which makes the displaced call first.
+- **Check.** The payload from the built ROM, run in the repo's MIPS evaluator with the stock routines stubbed, draws the expected canvas for the ground floor, the upper room and the lower hall, returns cleanly, and asks for the four tiles at (212, 10), (260, 10), (212, 38), (260, 38). Not tested: that `0x80073CEC` shows a dynamic slot (Toasty drew its dynamic slots through cloned HUD nodes instead), the palette's appearance, and the cost per frame.
+- **Proof** `MKMSZR_minimap_temple_proof_v01.z64`, SHA-256 `aabddab9b2fd3f8a1d5709441a0b82703264fa2351e173970559cb25badca7a7`.
+
 ## Permanent image package
 
 **Static-confirmed** (loader `0x80002DC8`; checked byte-for-byte against a gameplay save state for file `0x5D`). Stage and common image banks (global files such as `0x5D` common, `0x5E` title, `0x5F` and the per-stage banks; flag `1` in the file table) are LZW packages (see [ROM overlay and resource map](ROM-Overlay-and-Resource-Map)). They decode to:
