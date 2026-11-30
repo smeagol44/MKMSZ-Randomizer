@@ -200,6 +200,26 @@ Final word → `0x801AE6F0`; `0x802C0FA8` receives the address after it.
 - **Check.** In the MIPS evaluator, for each stage at five positions, the payload's 48x48 output equals a Python reference built from the decoded map, the live ropes, the pickups, Sub-Zero and the border. The keys are granted as described, and a stage without a record (native 7) draws nothing.
 - **Proof** `MKMSZR_minimap_all-stages_proof_v07.z64`, SHA-256 `1d3e93841ea192de56362e073806ef9df00f061bcd5ddbe84525189e684707ec`, CRC1/CRC2 `0xB706FEDD / 0x6AC48D43`.
 
+**Minimap proof v08 (2026-11-30): Implementation/static-simulation confirmed; runtime Pending the owner.** Builder `MKMSZR_build_minimap_proof_v08.py` (v07 plus Fortress additions). The owner sent v07 screenshots of the three boss doors and an elevator. Matching their maps against the render puts Sub-Zero at:
+- (1683, −1401) by Kia's door;
+- (6949, −2717) by Jataaka's;
+- (16019, −4034) by Sareena's;
+- (5340, −84) on an elevator.
+
+What the data shows:
+- **Elevators (Static-confirmed shape; motion not traced).** Each is a floor piece about 300 wide on a block 18 tall directly under it (no other stage has the pattern). Fortress has twelve, at levels −1344 (2), −2688 (3), −4032 (4) and −5402 (3), each over walls reaching the floor 1344 below. In the screenshot the platform stood on the ground floor, below its data position at −1344, so the data probably gives the upper stop. On the map, the platform's column from just under it down to the floor below is drawn as shaft wherever it is not room. The gap is about 230 units, 1.6 pixels, too narrow for the sampler.
+- **Boss rooms.** They are part of the Fortress geometry, behind the three table D volumes that start in state 0. These are the doors:
+
+  | Boss | Volume | Door x | Level | Room side | Op |
+  |---|---|---|---|---|---|
+  | Kia | 18 | 1115 | −1344 | left | `0x80` |
+  | Jataaka | 19 | 6459 | −2688 | left | `0x80` |
+  | Sareena | 20 | 16460 | −4032 | right | `0x40` |
+
+- **Crystals.** The stock crystal records hold x 0, probably a placeholder because the boss drops the crystal, so v07 drew two of them outside the map. Their marks now sit in the middle of their rooms (inference). The doors are drawn as orange 1-pixel lines, the height of the room (palette index 10).
+- **Check.** The payload's output equals the Python reference in every stage at five positions each; the key grant is as in v07.
+- **Proof** `MKMSZR_minimap_all-stages_proof_v08.z64`, SHA-256 `c88cdb017b0686399734e1d823efea46b2e2a3711660d3dc5b4af6a712e57d2c`, CRC1/CRC2 `0xB706FEDD / 0x6AC48D43`.
+
 ## Permanent image package
 
 **Static-confirmed** (loader `0x80002DC8`; checked byte-for-byte against a gameplay save state for file `0x5D`). Stage and common image banks (global files such as `0x5D` common, `0x5E` title, `0x5F` and the per-stage banks; flag `1` in the file table) are LZW packages (see [ROM overlay and resource map](ROM-Overlay-and-Resource-Map)). They decode to:
