@@ -42,7 +42,7 @@ This page intentionally does **not** duplicate the former eight-stage range/slot
 
 The current stage resource-file base used by the ordinary-pickup path is held at `0x802E82B8`. Stage-loading code writes the current loader/allocator result there before ordinary resource lookup consumes it. The pointed-to address and extent are dynamic and stage-dependent; their allocation classification belongs to the Memory Map.
 
-**Stage geometry files (2026-11-30, Static-confirmed).** Each stage's image bank is followed by its geometry file (magic `0x00112233`: solid blocks, floors, lifts, two box tables): `0x2C`, `0x35`, `0x3A`, `0x41`, `0x48`, `0x4E`, `0x65` (Temple), `0x6F`, `0x74`, `0x7A`, `0x7F`, `0x86`. Format in [Data structures](Data-Structures-and-Encodings#stage-geometry-file-minimap-investigation-2026-11-30).
+**Stage geometry files (2026-11-30, Static-confirmed).** Each stage's image bank is followed by its geometry file (magic `0x00112233`: solid blocks, floors, ropes, two box tables): `0x2C`, `0x35`, `0x3A`, `0x41`, `0x48`, `0x4E`, `0x65` (Temple), `0x6F`, `0x74`, `0x7A`, `0x7F`, `0x86`. Format in [Data structures](Data-Structures-and-Encodings#stage-geometry-file-minimap-investigation-2026-11-30).
 
 ## Outer selector table grammar
 
