@@ -209,18 +209,23 @@ function updateRandomizerOffUi() {
   if (!imported) randomizerOff.checked = false;
   randomizerOff.disabled = !imported || isBuilding;
   const off = randomizerOff.checked;
+  const lock = (control) => {
+    if (off && !control.dataset.randomizerOff) {
+      control.dataset.randomizerOff = control.disabled ? "was-disabled" : "locked";
+      control.disabled = true;
+    } else if (!off && control.dataset.randomizerOff) {
+      control.disabled = control.dataset.randomizerOff === "was-disabled";
+      delete control.dataset.randomizerOff;
+    }
+  };
   for (const group of RANDOMIZER_GROUPS) {
     group.classList.toggle("is-locked", off);
-    for (const control of group.querySelectorAll("input, select")) {
-      if (off && !control.dataset.randomizerOff) {
-        control.dataset.randomizerOff = control.disabled ? "was-disabled" : "locked";
-        control.disabled = true;
-      } else if (!off && control.dataset.randomizerOff) {
-        control.disabled = control.dataset.randomizerOff === "was-disabled";
-        delete control.dataset.randomizerOff;
-      }
-    }
+    for (const control of group.querySelectorAll("input, select")) lock(control);
   }
+  // Randomizer off (owner, 2026-11-30): the title reads "<FIGHTER> EDITION" and is not editable;
+  // the seed only picks the legal screen's joke line and is not editable either.
+  if (off) editionName.value = FIGHTER_TITLES[selectedFighter];
+  for (const control of [editionName, seed, randomSeedButton]) lock(control);
   if (!off) {  // their own rules again (Specials Modern, Jump, custom powers)
     updateGameSettingsUi();
     updateRequiredPowersUi();
@@ -897,7 +902,7 @@ async function patchRom() {
   let editionValue = normalizeEditionName(editionName.value)
     .trim()
     .replace(/\s+/g, " ");
-  if (!editionValue) editionValue = FIGHTER_TITLES[selectedFighter];
+  if (!editionValue || randomizerOff.checked) editionValue = FIGHTER_TITLES[selectedFighter];
   editionName.value = editionValue;
 
   let seedValue = seed.value.trim();

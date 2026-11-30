@@ -149,3 +149,13 @@ def test_presentation_patches_follow_four_box_inventory() -> None:
     assert pickup_index < box_index < save_bypass_index
     assert save_bypass_index < indicator_index < branding_index < logo_index < title_index
     assert patches[branding_index].edition_name == "SUB-ZERO"
+
+
+def test_randomizer_off_legal_screen_says_charswapd() -> None:
+    """Randomizer off (owner, 2026-11-30): the legal screen's wordmark is CHARSWAP'D."""
+
+    rom = _presentation_base_shape()
+    notes = BootBrandingPatch("SMOKE", wordmark="charswapd").apply(rom, PatchContext())
+    assert _read_c_string(rom.data, RANDOMIZER_LINE_ROM) == "C H A R S W A P ' D"
+    assert _read_c_string(rom.data, EDITION_LINE_ROM, 21) == "SMOKE EDITION"
+    assert "C H A R S W A P ' D" in notes[0]

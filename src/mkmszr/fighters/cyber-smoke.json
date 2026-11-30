@@ -63,7 +63,7 @@
       "grabbed"
     ],
     "phase_slots": {
-      "0x23": "scale"
+      "0x23": "phases:2"
     },
     "secondary_scripts": {
       "0x44": "table0:0x0D:1",

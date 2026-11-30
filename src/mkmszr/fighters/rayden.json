@@ -9,6 +9,7 @@
     "name": "RAYDEN"
   },
   "body": {
+    "pattern_merge": 25,
     "slots": [
       "0x00",
       "0x01",

@@ -168,7 +168,7 @@ def test_title_patch_replaces_stock_package_without_code_hook(
     monkeypatch.setattr(
         title,
         "_build_title_package",
-        lambda _stock, _name, *, fixed_rainbow: fake_package,
+        lambda _stock, _name, *, fixed_rainbow, art: fake_package,
     )
 
     title.TitleBrandingPatch("sektor").apply(rom, PatchContext())
@@ -184,3 +184,19 @@ def test_title_patch_replaces_stock_package_without_code_hook(
     assert rom.data[
         title.TITLE_STOCK_ROM_START + len(fake_package) : title.TITLE_STOCK_ROM_END
     ] == b"\xA6" * (title.TITLE_STOCK_CAPACITY - len(fake_package))
+
+
+def test_charswapd_title_art_differs_only_in_the_wordmark() -> None:
+    """Randomizer off (owner, 2026-11-30): CHARSWAP'D in RANDOMIZER's ink bounds, rows 74..107;
+    every other pixel, the 16-colour palette contract and the blank edition area are shared."""
+
+    pixels = title._title_pixels("charswapd")
+    assert hashlib.sha256(pixels).hexdigest() == (
+        "6a6fa49d042f7ada0c7eb2ffec7ef5bacfb4c0b5c0ec3ccdec7bd5f8d2c1face"
+    )
+    stock = title._title_pixels()
+    rows = {i // 320 for i in range(len(pixels)) if pixels[i] != stock[i]}
+    assert min(rows) >= 74 and max(rows) <= 107
+    assert set(pixels) <= set(title.TITLE_16COLOR_INDICES)
+    with pytest.raises(ValueError):
+        title.TitleBrandingPatch(art="other")

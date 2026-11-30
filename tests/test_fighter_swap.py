@@ -156,10 +156,9 @@ def test_cli_reptile_outfit_recolours_only_his_greens(tmp_path: Path) -> None:
     assert changed == {10, 11, 12, 13, 14}  # his greens; skin, greys and black stay
 
 
-# Rayden through the product option (milestone 6; Pending the owner's full-seed run): his payload
-# blob no longer fits the fighter file's body tail (his move art fills it), so it is appended to
-# the file inside the runtime-confirmed file budget (body_build.SAFE_END, v49); his samples need
-# the enlarged generated-output tail [0x01820000, 0x01880000).
+# Rayden through the product option (milestone 6): his file 0x87 and samples in the enlarged
+# generated-output tail [0x01820000, 0x01880000). His payload blob was appended past the stock
+# size (0x499C4) until his pattern merge brought the file to the product budget (2026-11-29).
 @needs_roms
 def test_cli_rayden_build_places_his_blob_and_samples(tmp_path: Path) -> None:
     from mkmszr.fighter_import import body_build
@@ -175,7 +174,9 @@ def test_cli_rayden_build_places_his_blob_and_samples(tmp_path: Path) -> None:
     rom = build("vanilla")
     entry = 0x000A5010 + 0x87 * 12
     start, end = (int.from_bytes(rom[entry + k : entry + k + 4], "big") for k in (0, 4))
-    assert start == TAIL[0] and body_build.FILE87_SIZE < end - start < body_build.SAFE_END
+    # since his pattern merge (body.pattern_merge 25, owner 2026-11-29) the blob fits the body
+    # tail and the file is within the product budget, the stock size
+    assert start == TAIL[0] and end - start <= body_build.PRODUCT_END
     assert set(rom[TAIL[1] : TAIL[1] + 0x1000]) == {0xFF}
     vanilla, red = rom[start:end], build("red")[start:end]
     changed = {(i - PALETTE_OFFSET) // 2 for i in range(len(vanilla)) if vanilla[i] != red[i]}
@@ -224,9 +225,9 @@ def test_cli_randomizer_off_is_a_vanilla_game_with_the_fighter(tmp_path: Path) -
 
 @needs_roms
 def test_cyber_smoke_cli_composition(tmp_path: Path) -> None:
-    """Composition proof v20 (2026-11-29): the near-lossless pattern merge (body.pattern_merge 60,
-    owner) and the puffs in the body tail bring his file 0x87 to the stock size, the product
-    budget (v16 was 0x4E444, d4dff835...)."""
+    """Composition proofs v20/v21 (2026-11-29): the near-lossless pattern merge (body.pattern_merge
+    60, owner) and the puffs in the body tail bring his file 0x87 to the stock size, the product
+    budget (v16 was 0x4E444, d4dff835...); v21 adds his full throw."""
 
     from mkmszr.fighter_import import body_build, power_help
     from mkmszr.patches.power_order import POWER_NAMES
@@ -237,7 +238,9 @@ def test_cyber_smoke_cli_composition(tmp_path: Path) -> None:
         "--edition-name", "SMOKE", "--fighter", "cyber-smoke", "--debug-all-keys",
     ]) == 0
     rom = output.read_bytes()
-    assert hashlib.sha256(rom).hexdigest() == "e624b3da5790f04c1db52576cbdbb332b9acb0ac95997f848ea76bcb28607306"
+    # v22 (2026-11-29): his MKT throw as MKT plays it (grab and throw phases, the last throw frame
+    # held, then stance; phase_slots "phases:2"); v21 8e880ade..., v20 e624b3da...
+    assert hashlib.sha256(rom).hexdigest() == "fbd023b1ed355fcaea31a34652fe9d44af8110df3b0349415bef6e12fd2f175e"
     start = fs._be32(rom, body_build.FILE_TABLE_87)
     end = fs._be32(rom, body_build.FILE_TABLE_87 + 4)
     assert end - start <= body_build.PRODUCT_END
@@ -258,3 +261,42 @@ def test_product_refuses_a_fighter_file_over_its_budget(monkeypatch: pytest.Monk
     monkeypatch.setattr(body_build, "PRODUCT_END", body_build.FILE87_SIZE - 4)
     with pytest.raises(fb.BuildError, match="exceeds the product budget"):
         fb.production(Path(CLEAN).read_bytes(), Path(DONOR).read_bytes(), "reptile")
+
+@needs_roms
+def test_cli_randomizer_off_with_cyber_smoke(tmp_path: Path) -> None:
+    """Randomizer off links him as production does (fighter_build.full_build, 2026-11-29): his
+    file 0x87 stays in its stock place and the extension hooks (ambient puffs, rope draw, air
+    throw Block press) reach the raw-loaded payload. The two hooks that run from boot (the
+    scheduler call and the rope draw mask) go through load gates in the stub cave: the payload
+    only once the stub has loaded it (owner report: v01 did not boot)."""
+
+    from mkmszr.fighter_import import body_build, cyber_smoke_ambient, lower_air_throw
+    from mkmszr.fighter_import import fighter_build as fb
+    from mkmszr.fighter_import import lower_projectile as lp
+
+    out = tmp_path / "smoke-vanilla.z64"
+    assert main(["--mkt-rom", DONOR, "--fighter", "cyber-smoke", "--no-randomizer", CLEAN, str(out)]) == 0
+    rom, clean = out.read_bytes(), Path(CLEAN).read_bytes()
+    entry = body_build.FILE_TABLE_87
+    assert len(rom) == 0x01000000 and rom[entry : entry + 8] == clean[entry : entry + 8]
+    payload = range(fb.LINK_VA & ~0x20000000, (fb.LINK_VA & ~0x20000000) + fb.PAYLOAD_LIMIT)
+    from mkmszr.patches import fighter_only as fo
+
+    def u32(va: int) -> int:
+        return int.from_bytes(rom[va - fb.VA_TO_ROM : va - fb.VA_TO_ROM + 4], "big")
+
+    flag = fo.GATES_VA + 64
+    assert u32(flag) == 0  # set at run time by the stub after the load
+    stub = [u32(fo.STUB_VA + 4 * k) for k in range(21)]
+    assert stub[13:16] == [0x3C01800A, 0x24080001, 0xAC28A224]  # loaded flag = 1, after the load
+    stock = {cyber_smoke_ambient.SCHEDULER_SITE: [0x0800A184, 0],  # j scheduler
+             lp.TETHER_DRAW_SITE: [0x03E00008, 0x30420040]}  # jr ra; andi v0, v0, 0x40
+    for k, site in enumerate(stock):
+        gate = fo.GATES_VA + 32 * k
+        assert u32(site) == 0x0C000000 | ((gate >> 2) & 0x03FFFFFF)  # jal gate
+        words = [u32(gate + 4 * i) for i in range(8)]
+        assert words[:4] == [0x3C19800A, 0x8F39A224, 0x13200003, 0]  # loaded?
+        assert words[4] >> 26 == 2 and (((words[4] & 0x03FFFFFF) << 2) | 0x80000000) in payload
+        assert words[6:] == stock[site]
+    at = lower_air_throw.BLOCK_PRESS_SLOT - fb.VA_TO_ROM
+    assert int.from_bytes(rom[at : at + 4], "big") & ~0x20000000 in payload
