@@ -20,6 +20,7 @@ from mkmszr.patches.inventory_hud import (
     HUD_DATA_ROM,
     HUD_DATA_SIZE,
     HUD_STATE_DATA_PTR_OFF,
+    LABELS,
     LIST_FONT_ROM,
     MATERIALIZER_HELPER_END_ROM,
     PORTRAIT_ATLAS_ROM,
@@ -75,8 +76,15 @@ def test_water_portrait_donor_order_matches_water_labels() -> None:
 
 
 def test_wind_portrait_donor_order_matches_item_ids() -> None:
-    # WIND2 is Three Bars (0x0F); WIND3 is Triangle (0x10).
+    # Portraits follow item IDs: 0x0E Circle, 0x0F Three Bars, 0x10 Triangle.
     assert PORTRAIT_DONORS[0] == (0x7E, (0x3AC, 0x3AE, 0x3AD))
+
+
+def test_wind_labels_follow_progression_order() -> None:
+    # Stock Wind callback: parameter 1 (second key location) awards 0x10, parameter 2 (third) 0x0F;
+    # 0x10 opens the second door, 0x0F the third. Labels are in item-ID order.
+    assert LABELS[:3] == ("WIND1", "WIND3", "WIND2")
+    assert LABELS[3:9] == ("EARTH1", "EARTH2", "EARTH3", "WATER1", "WATER2", "WATER3")
 
 
 def test_native_palette_uses_static_confirmed_15_bit_bgr_source_layout() -> None:

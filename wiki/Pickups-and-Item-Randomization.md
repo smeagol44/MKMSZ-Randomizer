@@ -95,12 +95,24 @@ This confirms one generated stage-local location on that build; it does **not** 
 | `0x800389EC` | Health urn | `0x05` |
 | `0x8003892C` | Shield | `0x06` |
 | `0x80038A1C` | Extra life | non-inventory lifecycle effect |
-| `0x80038A58` | Mana | native mana behavior |
+| `0x80038A58` | Mana | native mana behavior: refills Ice; in randomizer builds also a permanent Ice-recharge upgrade (below) |
 | `0x80038A90` | Strength urn | `0x0B` |
 | `0x80038770` | Key/crystal stock award | stage and parameter dependent; key-triggered checkpoint side effect still Pending trace |
 | `0x800490CC` | Shinnok Amulet | `0x23`; separate special path |
 
 This table is a pickup-domain convenience summary, not a replacement for the canonical function registry or item/key structure tables.
+
+## Mana sparks as Ice-recharge upgrades (2026-11-30)
+
+**Owner request. Proof v01 Runtime-confirmed bounded (owner: "It's really good", 2026-11-30), then the ladder was made less generous; v02 Runtime-confirmed bounded (owner: "they work as expected", 2026-11-30).** Each blue Mana spark still refills the Ice meter and also speeds up its recharge for the rest of the run. The pool holds three (stock Water record 3 and Earth records 8 and 9), so there are three steps. Owner decisions: recharge first (capacity may follow), keep the refill.
+
+- **Stock** (Static-confirmed): the gameplay bar process gives 1 Ice point every 5 passes of 2 ticks (10 ticks; about 28 s from empty to the `0xA6` maximum at 60 Hz). See [Function registry](Function-Registry).
+- **Ladder** (`mana_upgrade.RESTART_BY_LEVEL = (3, 2, 1, 0)`, owner v02): 0, 1, 2, 3 sparks give a point every 10, 8, 6, 4 ticks (5, 4, 3, 2 passes); empty to full in about 28, 22, 17 and 11 s. **Superseded** v01 ladder: 10, 6, 4, 2 ticks (owner: too generous).
+- **Level** = collected Mana locations of this seed, read from their MKSV collected bits (and the Temple scripted-check flag if it holds Mana). No new persistent state: it follows the existing pickup persistence through stage changes, deaths and continues. Randomizer-off builds keep stock behaviour.
+- **Invisibility** (Reptile, Cyber Smoke) is paid from the same meter. With recharge running during it, 2+ sparks of the v02 ladder would have made it last forever (drain 1 per 6 ticks), so the owner chose to pause recharge while invisible: see [Fighter recompiler status](Fighter-Recompiler-Status#invisibility-recast-cancels-and-no-recharge-while-invisible-2026-11-30).
+- **Allocation and hook:** [Memory map](Memory-and-Allocation-Map) `rdram.production.mana_upgrade`; [patch-site registry](Address-and-Patch-Site-Registry) `0x0005CFD8`.
+
+Proof `MKMSZR_mana-recharge_full-seed_proof_v01.z64` (production pipeline, seed `MANA-131`, defaults), SHA-256 `816645248621aa46af52bb0c4c39e84af8a2de83f79bce4ba404590dd6afad12`, CRC1/CRC2 `ABAE105B / 3227B226`. Mana is at Temple records 1 and 2 (bits 0 and 1 of `+0x24`) and Fortress record 7 (bit 6 of `+0x3C`). Against main with the same seed it differs only in the header CRC, the hook word and the module (at ROM `0xF69170` and its relocated copy at `0x1817170`). To check: in Temple, empty the meter and time its refill before and after each spark. **v02** `MKMSZR_mana-recharge_full-seed_proof_v02.z64` (same seed and settings, the v02 ladder), SHA-256 `b916042261cb849756eafba2321f0a75c2971852d865365c109dcebd92216123`, CRC1/CRC2 unchanged (`ABAE105B / 3227B226`; the changed bytes lie past the checksummed first MiB). Against v01 only the 3-byte table differs (both copies).
 
 ## Fortress boss-reward caveat
 

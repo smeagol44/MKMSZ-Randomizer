@@ -38,6 +38,9 @@ V23_FILE87_SHA256 = "98142c7f13a9468c052583b60cbe418d7494fcb3feabb755ebb3c5d09bc
 # The fighter file is unchanged; with the turn restored (ACCEPTED_FORCEBALL_TURN) the build gives
 # the V23 payload again.
 V24_PAYLOAD_SHA256 = "749b6da96350f91e94285d01ea042b6a7a6ffcf5ba83d2e7a6ca7dd384e0b0a4"
+# 2026-11-30 (owner): Invisibility cancels on recast and Ice does not recharge while it lasts.
+# With those rules off (accepted_stealth) the build gives V24_PAYLOAD_SHA256 again.
+V25_PAYLOAD_SHA256 = "87ca1913f8fe618295d3301e3184dbce83e74f310f9c440e33fec1221b46c2d6"
 ACCEPTED_FORCEBALL_TURN = {"face": True}
 
 
@@ -47,8 +50,19 @@ ACCEPTED_ACID_TUNING = {"impact_flip": False, "impact_keep_y": True, "impact_at_
                         "impact_mirror": False}  # fmt: skip
 
 
+def accepted_stealth(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Invisibility as accepted before 2026-11-30: a recast refused, recharge running."""
+
+    from mkmszr.fighter_import import lower_special
+
+    monkeypatch.setattr(lower_special, "STEALTH_RECAST_CANCELS", False)
+    monkeypatch.setattr(lower_special, "STEALTH_PAUSES_RECHARGE", False)
+
+
 def accepted_acid(monkeypatch: pytest.MonkeyPatch) -> None:
     import dataclasses
+
+    accepted_stealth(monkeypatch)
 
     from mkmszr.fighter_import import description
 
@@ -71,6 +85,8 @@ def accepted_turn(monkeypatch: pytest.MonkeyPatch) -> None:
     """Reptile's forceballs as accepted through specials proof v23: turning at the start."""
 
     import dataclasses
+
+    accepted_stealth(monkeypatch)
 
     from mkmszr.fighter_import import description
 
@@ -97,9 +113,11 @@ def roms() -> tuple[bytes, bytes]:
 def test_generic_build_reproduces_the_accepted_reptile(roms: tuple[bytes, bytes],
                                                       monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
     built = fb.build(*roms, "reptile")
-    assert hashlib.sha256(built.payload).hexdigest() == V24_PAYLOAD_SHA256
+    assert hashlib.sha256(built.payload).hexdigest() == V25_PAYLOAD_SHA256
     assert "throw_sounds" not in built.report  # his MKT throw plays no sounds of its own
     assert hashlib.sha256(built.file87).hexdigest() == V23_FILE87_SHA256
+    accepted_stealth(monkeypatch)
+    assert hashlib.sha256(fb.build(*roms, "reptile").payload).hexdigest() == V24_PAYLOAD_SHA256
     accepted_turn(monkeypatch)
     assert hashlib.sha256(fb.build(*roms, "reptile").payload).hexdigest() == V23_PAYLOAD_SHA256
     assert built.selectors == {"forceball_fast": 3, "forceball_slow": 4, "acid_spit": 5, "elbow_dash": 6,
