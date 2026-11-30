@@ -53,6 +53,7 @@ from . import (
     lower_special,
     mkt_effects,
     physics,
+    scorpion_palette,
     sound,
     throw_sounds,
     voices,
@@ -365,6 +366,8 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
     # host code entering the knockdown at Sub-Zero's offsets (the pit fall's pose on the ground)
     for off, (old, new) in common_moves.knockdown_entries(file87, body.clean_file, clean).items():
         _guarded(rom, off, old, new)
+    # the first Scorpion (type 0x12) draws with this file and the alternate palette
+    report["scorpion_entries"] = scorpion_palette.apply(file87, body.clean_file, d.outfit)
     combo_graph = combos.donor_graph(mkt, donor_id)
     vs, samples_end = voices.install(rom, clean, mkt, donor_id, VOICE_CHAINS, SAMPLE_ROM)
     used_voices = len(set(vs.category.values()) - {None})

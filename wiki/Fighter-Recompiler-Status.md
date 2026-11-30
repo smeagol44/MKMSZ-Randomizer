@@ -2,6 +2,14 @@
 
 > **Scope:** living progress page for the fixed [Fighter recompiler plan](Fighter-Recompiler-Plan). It records the current milestone, the task list and acceptance checklist agreed when each milestone starts, debt, owner decisions and baseline identities. Update it in the same PR as the work it records. The plan itself is not edited here.
 
+## The first Scorpion with a swapped fighter (2026-11-30)
+
+**Owner report (screenshot, Cyber Smoke):** the Temple's first Scorpion showed in scrambled colours with any swapped fighter.
+
+- **Cause, static-confirmed.** That Scorpion (fighter type `0x12`) is not his own character: the game draws him with the player's fighter file `0x87` and an alternate palette record right after the player's (file `+0x458CC`, colours `+0x458D0`). In it, Sub-Zero's clothing entries `0x21..0x3F` are Scorpion's gold (hues about 20–51°), and entries `0..31` equal the player palette's (greys, skin). An imported fighter draws with entries `0..15` of his own palette (`+0x4584C`), and the alternate palette still held stock Sub-Zero's colours there. The frozen legacy Sektor build had fixed it by hand (proof v60, Runtime-confirmed); the generic build had not.
+- **Fix (`fighter_import/scorpion_palette.py`, every `fighter_build` build).** The alternate palette's entries `0..15` take the fighter's own colours, with his clothing entries in Scorpion's colours. Each clothing entry keeps its brightness and takes the hue and saturation of the stock Scorpion entry whose Sub-Zero counterpart has the nearest brightness (light shades gold, dark ones orange). Clothing entries: the description's `outfit.entries` (Sektor reds, Reptile greens, Rayden's tunic), else every entry with saturation of at least 0.15 (Cyber Smoke's purples, entries 1..7; his greys are 0). Taking only the hue left Reptile khaki; taking saturation too makes every fighter the same gold. The player's outfit option does not change Scorpion.
+- **Static check:** rendered stance frames show each fighter as a gold Scorpion with his own shading. Test ROM `MKMSZR_cyber-smoke-scorpion-palette_composition_proof_v23.z64` (`--seed SMOKE-COMPOSITION-1 --edition-name SMOKE --debug-all-keys`), SHA-256 `e59fd70963c6ef2e8c61249627efde17a20e1792b9de151853da275039e700bf`. Pins updated (Sektor, Reptile and Smoke CLI builds; Reptile's file pins). **Runtime-confirmed bounded (owner, 2026-11-30)** with v24, which also carries the Inventory HUD fix.
+
 ## Cyber Smoke's full throw (2026-11-29)
 
 **Owner reports.** On randomizer-off v02 ("boots and works"), his normal throw was missing most of its frames. On v03/v21, after throwing he showed a wrong frame for a while, and another for one frame just before the end (screenshots).

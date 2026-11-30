@@ -25,12 +25,14 @@ V22_PAYLOAD_SHA256 = "bdff766ee9a94fd7d2c869029f9167ca89066db0497d81727a395a2737
 # launch reaction does (composition v02 crash on a Temple MONK3). Without the morph the build
 # still reproduces V22_PAYLOAD_SHA256.
 PAYLOAD_SHA256 = "9b8f6f00e04dd1889dd41550b4edf8a6801d5c8442fbdf17f1e5d89b3b51f1d6"
-V22_FILE87_SHA256 = "71bf66f35be7a6fe4c65cfddd318e30a83b892693cfe6dd0bb806ef8733a32be"
+# Since 2026-11-30 the first Scorpion's palette (type 0x12) takes the fighter's colours; before: 71bf66f3...
+V22_FILE87_SHA256 = "4c4d131cfbf00a9f84d7c9e2669b44f2619bba84629488c86037457271c83604"
 # Reptile specials proof v23 (owner, 2026-11-26: "Acid spit works now"): the impact defaults
 # (the enemy hit, MKT's flip with the art mirrored, the spit's own height). With his earlier
 # acid settings (ACCEPTED_ACID_TUNING) the build still gives PAYLOAD_SHA256 / V22_FILE87_SHA256.
 V23_PAYLOAD_SHA256 = "0249818fe8126966d4fd49545682758b82005776f829d13c56f30cf19fbdaaea"
-V23_FILE87_SHA256 = "64e6d394ef95aad23ad45eb522c28d4ad3d88730919ade2b786d705cb2784bab"
+# Since 2026-11-30 the first Scorpion's palette (type 0x12) takes the fighter's colours; before: 64e6d394...
+V23_FILE87_SHA256 = "98142c7f13a9468c052583b60cbe418d7494fcb3feabb755ebb3c5d09bc124cc"
 # SMRE step 1 (owner, 2026-11-27: "let's remove it and have it being pure MKT"): MKT's forceballs
 # do not turn to the opponent at the start (init_special); the accepted hand-written programs did.
 # The fighter file is unchanged; with the turn restored (ACCEPTED_FORCEBALL_TURN) the build gives

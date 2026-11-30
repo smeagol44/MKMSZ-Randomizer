@@ -144,7 +144,16 @@ def test_shared_tether_preserves_each_donors_data(fighter, record, offset, width
     projectile = next(step for step in program["steps"] if step["op"] == "projectile")
     assert projectile["offset"] == offset
     assert projectile["palette"] == palette
+    # The shared MKT reel (0x80079104; Cyber Smoke proofs v08-v10, Wiki Fighter-Recompiler-
+    # Components): the taut rope's art and shake, the partly closed reel pose and the reel cue
+    # are the same for every donor of the tether.
     assert projectile["tether"] == {
         "reach_px": width, "pull_speed": 0x66666, "stop_px": 52, "daze_ticks": 64,
+        "tension": {
+            "art": {"table": 1, "slot": 9, "part": 3, "index": 2},
+            "lead_ticks": 2, "dy_px": -2, "step_ticks": 2, "cycles": 6, "windup_ticks": 4,
+            "reel_pose": {"table": 1, "slot": 9, "part": 2, "offset": 1},
+        },
+        "reel_sound": {"after_ticks": 3, "sound": {"fighter": 0, "random": 2}},
     }
     assert projectile["strike"]["reaction"] == "tether_pull"
