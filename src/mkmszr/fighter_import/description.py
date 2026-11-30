@@ -12,6 +12,9 @@ Body fields:
   checked against the donor ROM by :func:`check_donor`).
 * ``air_throw_floor_px`` (optional): host floor datum used to lower the donor Block-event
   air throw. Its two animation scripts and release are read by the air-throw backend.
+* ``air_throw_power`` (optional): the power slot (``lower_special.GATES``) whose tier the air
+  throw needs, as a special in that slot would (Cyber Smoke: ``ice_clone``, owner 2026-11-30);
+  without it the air throw is innate.
 * ``ambient_smoke_offset_px`` (optional): placement adjustment for the bounded smoke puff
   effect, which is independent of SMRE.
 * ``body.slots``: host primary slots imported by the generic rule "host slot *i* takes MKT
@@ -85,7 +88,9 @@ Body fields:
 * ``help`` (optional): the Power Ups help text per power slot (``fighter_import.fighter_help``).
 * ``specials`` (optional): move name -> lowering tuning for ``fighter_import.fighter_build``
   (owner calibrations such as offsets, facing, recovery, the per-move projectile limit,
-  stealth drain, effects, `trigger: run_with_block` for a private Run press command, `face` (turn at the start), `skip` (step kinds left out), `air_control` (steer the closing drop),
+  stealth drain, effects, `trigger: run_with_block` for a private Run press command (with
+  `gate`: the power slot whose tier it needs instead of its command slot's; the command slot then
+  only stages the record, e.g. Cyber Smoke's Invisibility in Air Ice Blast's slot, owner 2026-11-30), `face` (turn at the start), `skip` (step kinds left out), `air_control` (steer the closing drop),
   `air_start` (the move may start in the air: MKT's command has no ground check; a sink falls to the
   floor first: Sektor's teleport uppercut), recovery
   `sleep_ticks`, hit window `strike_ticks` in donor ticks, `turn_back` (its `face` steps turn
@@ -201,6 +206,7 @@ class FighterDescription:
     smre: dict = field(default_factory=dict)  # move -> MKT command record VA (programs from SMRE)
     tiers: dict = field(default_factory=dict)  # kept power -> the power slot whose threshold it takes
     air_throw_floor_px: int | None = None
+    air_throw_power: str | None = None
     ambient_smoke_offset_px: int | None = None
 
 
@@ -465,6 +471,11 @@ def validate(data: Any) -> FighterDescription:
     for move, tuning in specials.items():
         if "trigger" in tuning and tuning["trigger"] != "run_with_block":
             errors.append(f"specials.{move}.trigger: expected run_with_block")
+        if "gate" in tuning:
+            from .lower_special import GATES
+
+            if tuning["gate"] not in GATES or tuning.get("trigger") != "run_with_block":
+                errors.append(f"specials.{move}.gate: one of {', '.join(GATES)}, with trigger run_with_block")
     help_text = data.get("help", {})
     if help_text:
         from ..patches.power_order import POWER_NAMES
@@ -492,6 +503,12 @@ def validate(data: Any) -> FighterDescription:
     air_throw_floor_px = data.get("air_throw_floor_px")
     if air_throw_floor_px is not None and (type(air_throw_floor_px) is not int or not 0 <= air_throw_floor_px <= 255):
         errors.append("air_throw_floor_px: expected an integer in 0..255")
+    air_throw_power = data.get("air_throw_power")
+    if air_throw_power is not None:
+        from .lower_special import GATES
+
+        if air_throw_power not in GATES or air_throw_floor_px is None:
+            errors.append(f"air_throw_power: one of {', '.join(GATES)}, with air_throw_floor_px")
     ambient_smoke_offset_px = data.get("ambient_smoke_offset_px")
     if ambient_smoke_offset_px is not None and (
         type(ambient_smoke_offset_px) is not int or not -255 <= ambient_smoke_offset_px <= 255
@@ -499,7 +516,7 @@ def validate(data: Any) -> FighterDescription:
         errors.append("ambient_smoke_offset_px: expected an integer in -255..255")
     unknown = set(data) - {"format", "id", "display_name", "title", "donor", "body", "legacy", "notes",
                            "commands", "remove_commands", "icons", "help", "costs", "specials", "smre", "tiers",
-                           "outfit", "air_throw_floor_px", "ambient_smoke_offset_px"}  # fmt: skip
+                           "outfit", "air_throw_floor_px", "air_throw_power", "ambient_smoke_offset_px"}  # fmt: skip
     if unknown:
         errors.append(f"unknown keys: {', '.join(sorted(unknown))}")
     if errors:
@@ -511,7 +528,8 @@ def validate(data: Any) -> FighterDescription:
                   pattern_merge=pattern_merge),
         legacy=tuple(legacy), commands=dict(commands), remove_commands=tuple(remove), smre=smre,
         icons=icons, help=help_text, costs=costs, specials=specials, outfit=outfit, tiers=dict(tiers),
-        air_throw_floor_px=air_throw_floor_px, ambient_smoke_offset_px=ambient_smoke_offset_px,
+        air_throw_floor_px=air_throw_floor_px, air_throw_power=air_throw_power,
+        ambient_smoke_offset_px=ambient_smoke_offset_px,
     )  # fmt: skip
 
 

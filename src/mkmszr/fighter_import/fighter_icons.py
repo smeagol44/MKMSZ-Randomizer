@@ -17,7 +17,10 @@ script's phases, tokens dropped; ``part``: an MKT animation part, as the project
 ``{"fx": {"animation", "dictionary", "frame"}}`` (a shared MKT effect, ``effects.
 mkt_animation_art``), with optional ``palette`` (MKT VA; default the recipe's), ``dx``/``dy``,
 ``shade`` (0..1), ``mirror`` (flipped about the origin: facing the other way) and ``ghosts``
-``{"count", "dx"}`` (fading copies behind it, as motion).
+``{"count", "dx"}`` (fading copies behind it, as motion). ``"branch": true`` in an ``anim`` follows
+MKT's fighter-ID branches to the fighter's own frames (a script the robots share). A recipe's
+``"outline"`` (RGB hex) draws a one-pixel outline around the figure on the 28x28 icon, so it
+reads against the background (Cyber Smoke, owner 2026-11-30: "make the icons better").
 All nine icons are reduced together to 63 colours (index 0 transparent), the shared palette.
 """
 
@@ -76,7 +79,11 @@ class _Donor:
             frames = lp.donor_part(self.body, {"table": table, "slot": slot, "part": _int(anim["part"])}).frames
         else:
             root = (self.body.table0 if table == 0 else self.table1)[slot]
-            phases = body_build.donor_frames_by_phase(self.body, root, self.starts)
+            if anim.get("branch"):  # the fighter's own branch of a shared script (the robots' throw)
+                phases = body_build.donor_frames_by_phase(self.body, root, set(self.body.table0),
+                                                          follow_fighter_branches=True)  # fmt: skip
+            else:
+                phases = body_build.donor_frames_by_phase(self.body, root, self.starts)
             frames = phases[_int(anim.get("phase", 1)) - 1]
         return lp._frame(self.body, frames[k], 0)
 
@@ -115,6 +122,7 @@ def compose(d: _Donor, spec: dict[str, Any], palette: list[RGB], background: tup
     if size < ICON:
         raise IconError("crop is smaller than the icon")
     canvas = _Canvas(size, size, _radial(size, *background))
+    cover = _Canvas(size, size, lambda _x, _y: (0, 0, 0))  # where the layers draw
     for layer in spec["layers"]:
         frame, own = _layer_frame(d, layer)
         if layer.get("mirror"):
@@ -128,7 +136,20 @@ def compose(d: _Donor, spec: dict[str, Any], palette: list[RGB], background: tup
             for g in range(count, 0, -1):
                 canvas.put(frame, pal, left + step * g, top, shade=0.3 + 0.5 * (count - g) / count)
         canvas.put(frame, pal, left, top, shade=float(layer.get("shade", 1.0)))
-    return canvas.icon(0, 0, size)
+        if not layer.get("no_outline"):
+            cover.put(frame, [(255, 255, 255)] * 256, left, top)
+    out = canvas.icon(0, 0, size)
+    if "outline" in spec:
+        colour = _rgb(spec["outline"])
+        inside = [p[0] >= 96 for p in cover.icon(0, 0, size)]  # mostly figure
+        for i in range(ICON * ICON):
+            if inside[i]:
+                continue
+            x, y = i % ICON, i // ICON
+            near = ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))
+            if any(0 <= u < ICON and 0 <= v < ICON and inside[v * ICON + u] for u, v in near):
+                out[i] = colour
+    return out
 
 
 def build(mkt: bytes, fighter: int, recipe: dict[str, Any], stock: dict[int, bytes],

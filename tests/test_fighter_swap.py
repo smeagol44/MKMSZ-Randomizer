@@ -245,15 +245,17 @@ def test_cyber_smoke_cli_composition(tmp_path: Path) -> None:
     # v22 (2026-11-29): his MKT throw as MKT plays it (grab and throw phases, the last throw frame
     # held, then stance; phase_slots "phases:2"); v21 8e880ade..., v20 e624b3da...
     # 2026-11-30: the first Scorpion's palette takes his colours (before: fbd023b1...)
-    # 2026-11-30: the Inventory HUD reloads its data when its arena block was reused (e59fd709...)
-    assert hashlib.sha256(rom).hexdigest() == "443a961d753f81f6e31126a4de2e42b42ee51e5e0b2f5c513fdbcc86bef20842"
+    # 2026-11-30: Air Grab is a power (Ice Clone's slot), Invisibility takes Air Ice Blast's,
+    # redone icons (owner); before: 443a961d... (the Inventory HUD reload)
+    assert hashlib.sha256(rom).hexdigest() == "a7bba06c02cf2cdf9708a1059671ec7064b112c136d1e50c694eda3f82220e62"
     start = fs._be32(rom, body_build.FILE_TABLE_87)
     end = fs._be32(rom, body_build.FILE_TABLE_87 + 4)
     assert end - start <= body_build.PRODUCT_END
     help_text = dict(zip(POWER_NAMES, power_help.read_help(rom), strict=True))
     assert help_text["ice-blast"][0] == ("SPEAR",)
     assert help_text["directional-ice"][0] == ("TELEPORT UPPERCUT",)
-    assert help_text["freeze-on-contact"][0] == ("INVISIBILITY",)
+    assert help_text["air-ice-blast"][0] == ("INVISIBILITY",)
+    assert help_text["ice-clone"][0] == ("AIR GRAB",)
 
 
 @needs_roms

@@ -5,9 +5,10 @@ from dataclasses import dataclass, replace
 from struct import unpack_from
 
 from ..data.addresses import FILE_TABLE_ENTRY_SIZE, FILE_TABLE_ROM
-from . import air_throw, body_build, effects, fighter_build, host, physics
+from . import air_throw, body_build, effects, fighter_build, host, lower_special, physics
 from . import lower_projectile as lp
 from .description import FighterDescription
+from .host import hi, lo
 from .mips import Assembler
 
 BLOCK_PRESS_SLOT = 0x800A059C
@@ -206,7 +207,7 @@ def _emit_picker(a: Assembler, move: air_throw.AirThrow, roots: tuple[int, ...],
     a.addiu("sp", "sp", 0x30)
 
 
-def _emit_press(a: Assembler) -> None:
+def _emit_press(a: Assembler, gate_va: int | None = None) -> None:
     a.label("air_block_press")
     a.addiu("sp", "sp", -0x18)
     a.sw("ra", 0x14, "sp")
@@ -215,6 +216,14 @@ def _emit_press(a: Assembler) -> None:
     a.beqz("a0", "air_stock_block")
     _load_word(a, "t0", host.PLAYER_CTRL)
     a.bne("a0", "t0", "air_stock_block")
+    if gate_va is not None:  # a power (description air_throw_power): its slot's tier, as a special
+        a.lui("a0", hi(lower_special.CURRENT_XP))
+        a.lw("a0", lo(lower_special.CURRENT_XP), "a0")
+        a.jal(lower_special.F_TIER)
+        a.lui("t0", hi(gate_va + 2))
+        a.lh("t0", lo(gate_va + 2), "t0")  # the slot's threshold N (slti v0, v0, N)
+        a.slt("t1", "v0", "t0")
+        a.bnez("t1", "air_stock_block")
     a.jal_label("air_pick")
     a.beqz("v0", "air_stock_block")
     a.li("a0", 1)
@@ -455,13 +464,15 @@ def _emit_actions(
 def emit(
     a: Assembler, clean: bytes, built: fighter_build.Built, move: air_throw.AirThrow,
     slots: tuple[int, ...], *, floor_datum_px: int, legacy_release: bool = False,
+    gate_va: int | None = None,
 ) -> None:
-    """Lower the paired action once the translated body scripts have file offsets."""
+    """Lower the paired action once the translated body scripts have file offsets.
+    ``gate_va``: the stock tier gate the press needs (an air throw that is a power)."""
     scripts = built.report["body_scripts"]
     rates = (move.solo_animation[2], move.paired_rate) if move.solo_animation else (move.paired_rate,)
     phases = tuple(_phase(built.file87, *scripts[slot], rate) for slot, rate in zip(slots, rates, strict=True))
     roots = _victim_roots(clean)
-    _emit_press(a)
+    _emit_press(a, gate_va)
     _emit_picker(a, move, roots, floor_datum_px)
     _emit_actions(a, move, phases, legacy_release=legacy_release)
     a.label("air_victim_roots")
