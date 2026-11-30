@@ -86,6 +86,8 @@ Unless marked PS1, addresses are N64 USA Rev. 0. Overlay functions are stage-spe
 | `0x80038A1C` | Extra-life urn pickup | Static-confirmed | Ordinary catalog callback |
 | `0x80038A58` | Mana pickup | Static-confirmed | Native mana, distinct from Herbs despite legacy Lua substitution. Sets the Ice meter (controller `+0x656`) to its maximum `0xA6` and plays sound `0x3B`. |
 | `0x8005C398..0x8005D9B0` | Gameplay bar process loop (Ice recharge) | Static-confirmed (2026-11-30) | Sleeps 2 ticks per pass (`0x8005D9A8`). The countdown at `sp+0x24` drops each pass; when negative, Ice `+0x656` gains 1, capped at `0xA6`, and the countdown restarts at 3 (`0x8005C3CC`, stored at `0x8005C3D8`): one point every restart + 2 passes, stock 5 passes (10 ticks). The only `+1` writer of `+0x656` found. The Mana recharge upgrade hooks the restart store. |
+| `0x801B0880` | Mana spark counter | Implementation/CI-confirmed (2026-11-30) | Leaf: `v0` = collected Mana locations of the seed, from their MKSV bits. |
+| `0x801B09BC` | Mana spark marks | Implementation/CI-confirmed (2026-11-30) | Called at `0x8005CEF4`: makes the quad set-up call, then draws a light-blue 5x5 "+" per spark from stock glyphs `'` `'` `-` `.` `-` with `0x80073CEC` and its own shadowless palette `0xA01B08BC` (v03; v01-v02 used `-`/`I`/`-` in stock Ice Blue, whose shadows cut the cross). |
 | `0x801B0990` | Mana recharge-upgrade module | Runtime-confirmed bounded (proof v01, owner, 2026-11-30) | Counts the collected Mana locations of the seed from their MKSV bits and stores the restart value for that count (`mana_upgrade.py`). |
 | `0x80038A90` | Strength urn pickup | Static-confirmed | Adds ID `0x0B` |
 | `0x80038ACC` | Pickup manager | Static/runtime-confirmed | Production restore hook |

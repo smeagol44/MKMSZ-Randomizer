@@ -14,6 +14,9 @@ Last consolidated: 2026-10-01. Focused global-generation promotion update: 2026-
 
 ## Recent updates
 
+- 2026-11-30 Mana marks v03: a clean 5x5 light-blue "+" (owner mock-up), drawn without the font's drop shadow through a small palette whose shadow colour is transparent. Implementation/CI-confirmed; accepted by the owner. A larger Ice bar was considered and dropped (owner). ([HUD](Native-HUD-and-UI))
+- 2026-11-30 The box indicator becomes `BOX 1 2 3 4` with the active box in Ice Blue (owner's choice from rendered mock-ups); the Mana marks move next to the Ice bar (measured from the owner's screenshot; owner: "position is perfect"). Implementation/CI-confirmed; accepted by the owner. ([HUD](Native-HUD-and-UI))
+- 2026-11-30 Mana sparks are shown as light-blue "+" marks by the Ice bar (owner request), built from stock font glyphs in the stock Ice Blue palette. Implementation/CI-confirmed; position to tune from the owner's runtime test. ([HUD](Native-HUD-and-UI))
 - 2026-11-30 **1.0 reached (owner).** The owner has played representative full seeds end to end several times (that is how the Bridge dinosaur Inventory hang was found and fixed in PR #227); the final production-composition gate is Runtime-confirmed by the owner.
 - 2026-11-30 Invisibility (Reptile, Cyber Smoke): recasting cancels it at no cost, and Ice does not recharge while invisible (owner). Runtime-confirmed bounded by the owner. ([status](Fighter-Recompiler-Status))
 - 2026-11-30 Mana sparks become permanent Ice-recharge upgrades (owner request): each still refills Ice, and 0/1/2/3 collected sparks give a point every 10/8/6/4 ticks (stock 10; v02 ladder, owner). The level comes from the existing collected bits. Proofs v01 and v02 Runtime-confirmed bounded by the owner. ([pickups](Pickups-and-Item-Randomization#mana-sparks-as-ice-recharge-upgrades-2026-11-30))

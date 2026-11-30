@@ -34,7 +34,9 @@ SEKTOR_BUILD_SHA256 = "e35df9c55330ff6d2ce2d19fab7c357c421e3b0884f3a4a7826ca62df
 # Since 2026-11-30 the first Scorpion's palette (type 0x12) takes the fighter's colours; before: cd620a98...
 # Since 2026-11-30 the Inventory HUD reloads its data when its arena block was reused; before: f79e2655...
 # 2026-11-30: every randomizer build carries the Mana recharge upgrade (before: b96ad250...)
-SEKTOR_CLI_SHA256 = "b8cabc6bfa7c1a56f0793331aa1282151da59356c1cdc59c1ebf0436d48bb59b"
+# 2026-11-30: the Mana marks by the Ice bar, then BOX 1 2 3 4, then shadowless 5x5 marks
+# (before: b8cabc6b..., cd46348a..., 751a2d3d...)
+SEKTOR_CLI_SHA256 = "35d0003f98b02414217371696285529157800c364a4d613a8bed2d6e6e94e4e9"
 
 
 def test_config_accepts_the_fighters_and_requires_classic_specials() -> None:
@@ -134,7 +136,9 @@ def test_cli_sektor_build_is_pinned(tmp_path: Path) -> None:
 # Since 2026-11-30 the Inventory HUD reloads its data when its arena block was reused; before: c12abc5c...
 # 2026-11-30: Mana recharge upgrade; Invisibility cancels on recast and pauses Ice recharge
 # (before: e8cfdd7d...)
-REPTILE_CLI_SHA256 = "b128905e8ef1633245d79160913d710f281494585df8cb98e14e47aa1fa6d478"
+# 2026-11-30: the Mana marks by the Ice bar, then BOX 1 2 3 4, then shadowless 5x5 marks
+# (before: b128905e..., 14c4aad7..., 690cc83f...)
+REPTILE_CLI_SHA256 = "897c8e7bbd7d0a61c8690e798c38715e19962cee6b75ee03ccef921edfd08157"
 
 
 @needs_roms
@@ -251,8 +255,9 @@ def test_cyber_smoke_cli_composition(tmp_path: Path) -> None:
     # 2026-11-30: Air Grab is a power (Ice Clone's slot), Invisibility takes Air Ice Blast's,
     # redone icons (owner); before: 443a961d... (the Inventory HUD reload)
     # 2026-11-30: Mana recharge upgrade; Invisibility cancels on recast and pauses Ice recharge
-    # (before: a7bba06c...)
-    assert hashlib.sha256(rom).hexdigest() == "8a65212ffd1769e74db8f315fff70e241713c9554d4e731ac31bd24ed33b4874"
+    # (before: a7bba06c...); then the Mana marks by the Ice bar (before: 8a65212f...), BOX 1 2 3 4
+    # (before: baef0e26...), shadowless 5x5 marks (before: 330d2e5f...)
+    assert hashlib.sha256(rom).hexdigest() == "5c9474da785f8c55079788e0a02cc789999189512fe2dd23f0bb9131785b29d4"
     start = fs._be32(rom, body_build.FILE_TABLE_87)
     end = fs._be32(rom, body_build.FILE_TABLE_87 + 4)
     assert end - start <= body_build.PRODUCT_END
