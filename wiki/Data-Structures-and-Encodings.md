@@ -35,18 +35,20 @@ Production V2 lives at `0x801AF7D0..0x801AF81F`.
 | `+0x0C` | Header size `0x20` |
 | `+0x10` | Flags; bit `0x0001` = Temple scripted special check collected |
 | `+0x14..+0x1F` | Lifecycle-v06 HP/reason/current-resource snapshots (specific fields/validation owned by the Persistence and Lifecycle page); no longer unused reserved storage |
-| `+0x20` | Temple ordinary-pickup bitset |
-| `+0x24` | Wind |
-| `+0x28` | Water |
-| `+0x2C` | Earth |
-| `+0x30` | Prison |
-| `+0x34` | Fire |
+| `+0x20` | Fire ordinary-pickup bitset |
+| `+0x24` | Temple |
+| `+0x28` | Wind |
+| `+0x2C` | Water |
+| `+0x30` | Earth |
+| `+0x34` | Prison |
 | `+0x38` | Bridge |
 | `+0x3C` | Fortress |
 | `+0x40` | Progression rewards acquired, 0..9 |
 | `+0x44` | Persistent progression XP |
 | `+0x48` | Rainbow phase word; used only by the `rainbow` outfit mode |
 | `+0x4C` | Reserved persistent-state word with temporary GAME SETTINGS editor use at `0x801AF81C` while editing; not free storage |
+
+**Correction (2026-11-30, Static-confirmed from code):** the stage-word rows above previously listed Temple at `+0x20` through Fire at `+0x34`. The production layout is the descriptor table `pickup_persistence.STAGE_DESCRIPTORS` (permanent cave `0x8009A2C0`, indexed by native stage ID): Fire `+0x20`, Temple `+0x24`, Wind `+0x28`, Water `+0x2C`, Earth `+0x30`, Prison `+0x34`, Bridge `+0x38`, Fortress `+0x3C`. The Inventory HUD's stage rows use the same offsets. Each bit is the catalog record index.
 
 Fire's 19 manager ordinals translate to catalog bits as:
 

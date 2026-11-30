@@ -95,12 +95,24 @@ This confirms one generated stage-local location on that build; it does **not** 
 | `0x800389EC` | Health urn | `0x05` |
 | `0x8003892C` | Shield | `0x06` |
 | `0x80038A1C` | Extra life | non-inventory lifecycle effect |
-| `0x80038A58` | Mana | native mana behavior |
+| `0x80038A58` | Mana | native mana behavior: refills Ice; in randomizer builds also a permanent Ice-recharge upgrade (below) |
 | `0x80038A90` | Strength urn | `0x0B` |
 | `0x80038770` | Key/crystal stock award | stage and parameter dependent; key-triggered checkpoint side effect still Pending trace |
 | `0x800490CC` | Shinnok Amulet | `0x23`; separate special path |
 
 This table is a pickup-domain convenience summary, not a replacement for the canonical function registry or item/key structure tables.
+
+## Mana sparks as Ice-recharge upgrades (2026-11-30)
+
+**Owner request; Implementation/CI-confirmed; runtime Pending the owner (proof v01).** Each blue Mana spark still refills the Ice meter and also speeds up its recharge for the rest of the run. The pool holds three (stock Water record 3 and Earth records 8 and 9), so there are three steps. Owner decisions: recharge first (capacity may follow), keep the refill.
+
+- **Stock** (Static-confirmed): the gameplay bar process gives 1 Ice point every 5 passes of 2 ticks (10 ticks; about 28 s from empty to the `0xA6` maximum at 60 Hz). See [Function registry](Function-Registry).
+- **Ladder** (`mana_upgrade.RESTART_BY_LEVEL`): 0, 1, 2, 3 sparks give a point every 5, 3, 2, 1 passes, i.e. 10, 6, 4, 2 ticks. At three sparks, a full meter refills in about 5.5 s. The ladder follows the owner-approved "3, 2, then 1". Tunable after the runtime test.
+- **Level** = collected Mana locations of this seed, read from their MKSV collected bits (and the Temple scripted-check flag if it holds Mana). No new persistent state: it follows the existing pickup persistence through stage changes, deaths and continues. Randomizer-off builds keep stock behaviour.
+- **Side effect:** Reptile's and Cyber Smoke's stealth is paid from the same meter, so it lasts longer with more sparks.
+- **Allocation and hook:** [Memory map](Memory-and-Allocation-Map) `rdram.production.mana_upgrade`; [patch-site registry](Address-and-Patch-Site-Registry) `0x0005CFD8`.
+
+Proof `MKMSZR_mana-recharge_full-seed_proof_v01.z64` (production pipeline, seed `MANA-131`, defaults), SHA-256 `816645248621aa46af52bb0c4c39e84af8a2de83f79bce4ba404590dd6afad12`, CRC1/CRC2 `ABAE105B / 3227B226`. Mana is at Temple records 1 and 2 (bits 0 and 1 of `+0x24`) and Fortress record 7 (bit 6 of `+0x3C`). Against main with the same seed it differs only in the header CRC, the hook word and the module (at ROM `0xF69170` and its relocated copy at `0x1817170`). To check: in Temple, empty the meter and time its refill before and after each spark.
 
 ## Fortress boss-reward caveat
 

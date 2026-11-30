@@ -47,6 +47,7 @@ from .patches import (
     WaterScriptedCheckpointPatch,
     XPProgressionPatch,
 )
+from .patches.mana_upgrade import ManaUpgradePatch
 from .patches.base import PatchContext, PatchPipeline, PatchResult
 from .patches.controls_production import ControlsProductionPatch
 from .patches.fighter_swap import FighterSwapPatch
@@ -247,6 +248,10 @@ def build_pipeline(
     # this span untouched when it composes, and the Inventory menu-switch
     # patch later copies the final file-0x1A image.
     patches.append(KeyStageTablePatch())
+    if materialization_plan is not None:
+        # Mana sparks speed up Ice recharge: a late file-0x1A owner in the gap after the
+        # key-stage table, before the Inventory menu-switch patch copies file 0x1A.
+        patches.append(ManaUpgradePatch(materialization_plan))
     if not config.powers_as_pickups:
         # Stock XP remains authoritative while playing. Mirror it into the
         # existing MKSV +0x44 slot at lifecycle boundaries and reuse the
