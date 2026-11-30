@@ -4,7 +4,7 @@
 
 ## Invisibility: recast cancels, and no recharge while invisible (2026-11-30)
 
-**Owner request; Implementation/CI-confirmed; runtime Pending the owner.** Applies to every fighter whose special has `specials.<move>.stealth` (Reptile, Cyber Smoke).
+**Owner request; Runtime-confirmed bounded (owner: "they work as expected", 2026-11-30, on the builds below).** Applies to every fighter whose special has `specials.<move>.stealth` (Reptile, Cyber Smoke).
 
 - **Cost** (unchanged): 64 Ice (`0x40`) to cast, then 1 Ice every 6 ticks while invisible (`stealth.period` 6, `drain` 1).
 - **Recast cancels it, free.** The gate condition (`lower_special.emit_gate_condition(cancel_if=...)`) checks the stealth bit (controller `+0x6BC` bit `0x1000`) before any other condition. While it is set, the command calls the move's stealth undo (`<move>_stealth_undo`) and is refused, so nothing is cast or paid. It was refused outright before. MKT's own repeated-cast cancellation (the earlier open item) is the model. The timer process then sees the bit clear and exits without undoing again. Both triggers use the same condition record: Reptile's command and Smoke's private Run-with-Block table.
@@ -13,8 +13,8 @@
 
 | Test ROM | SHA-256 | Contents | State |
 |---|---|---|---|
-| `MKMSZR_reptile-invisibility_common_proof_v01.z64` | `163ed6ce1cfd7e5ab8aac3a93640e8c117dda611e9820946e411d1ccf781f48e` | Reptile specials proof harness (builder `MKMSZR_build_reptile-specials_proof_v25.py` on the current code: debug stage select, max EXP). Invisibility U,D + HK: cast, wait (no recharge), recast to cancel (no Ice paid). | Pending (owner test) |
-| `MKMSZR_mana-recharge_cyber-smoke_full-seed_build_v01.z64` | `075e89af339e1e4d13bef5a807ee4b2b4b4905edfe20e89eab5894e0f215683c` | Product Cyber Smoke, seed `MANA-131`, Mana v02. Invisibility (hold Block, Up, Up, Run) needs his fourth power. | Pending (owner test) |
+| `MKMSZR_reptile-invisibility_common_proof_v01.z64` | `163ed6ce1cfd7e5ab8aac3a93640e8c117dda611e9820946e411d1ccf781f48e` | Reptile specials proof harness (builder `MKMSZR_build_reptile-specials_proof_v25.py` on the current code: debug stage select, max EXP). Invisibility U,D + HK: cast, wait (no recharge), recast to cancel (no Ice paid). | **Runtime-confirmed bounded** (owner) |
+| `MKMSZR_mana-recharge_cyber-smoke_full-seed_build_v01.z64` | `075e89af339e1e4d13bef5a807ee4b2b4b4905edfe20e89eab5894e0f215683c` | Product Cyber Smoke, seed `MANA-131`, Mana v02. Invisibility (hold Block, Up, Up, Run) needs his fourth power. | **Accepted** (owner: "they work as expected") |
 
 ## Cyber Smoke: Air Grab becomes a power; Invisibility moves; better icons (2026-11-30)
 

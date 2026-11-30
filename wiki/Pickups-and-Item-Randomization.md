@@ -104,7 +104,7 @@ This table is a pickup-domain convenience summary, not a replacement for the can
 
 ## Mana sparks as Ice-recharge upgrades (2026-11-30)
 
-**Owner request. Proof v01 Runtime-confirmed bounded (owner: "It's really good", 2026-11-30), then the ladder was made less generous (v02, Implementation/CI-confirmed; runtime Pending the owner).** Each blue Mana spark still refills the Ice meter and also speeds up its recharge for the rest of the run. The pool holds three (stock Water record 3 and Earth records 8 and 9), so there are three steps. Owner decisions: recharge first (capacity may follow), keep the refill.
+**Owner request. Proof v01 Runtime-confirmed bounded (owner: "It's really good", 2026-11-30), then the ladder was made less generous; v02 Runtime-confirmed bounded (owner: "they work as expected", 2026-11-30).** Each blue Mana spark still refills the Ice meter and also speeds up its recharge for the rest of the run. The pool holds three (stock Water record 3 and Earth records 8 and 9), so there are three steps. Owner decisions: recharge first (capacity may follow), keep the refill.
 
 - **Stock** (Static-confirmed): the gameplay bar process gives 1 Ice point every 5 passes of 2 ticks (10 ticks; about 28 s from empty to the `0xA6` maximum at 60 Hz). See [Function registry](Function-Registry).
 - **Ladder** (`mana_upgrade.RESTART_BY_LEVEL = (3, 2, 1, 0)`, owner v02): 0, 1, 2, 3 sparks give a point every 10, 8, 6, 4 ticks (5, 4, 3, 2 passes); empty to full in about 28, 22, 17 and 11 s. **Superseded** v01 ladder: 10, 6, 4, 2 ticks (owner: too generous).

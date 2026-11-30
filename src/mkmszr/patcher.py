@@ -47,7 +47,6 @@ from .patches import (
     WaterScriptedCheckpointPatch,
     XPProgressionPatch,
 )
-from .patches.mana_upgrade import ManaUpgradePatch
 from .patches.base import PatchContext, PatchPipeline, PatchResult
 from .patches.controls_production import ControlsProductionPatch
 from .patches.fighter_swap import FighterSwapPatch
@@ -58,6 +57,7 @@ from .patches.inventory_boxes import (
     SPECIALS_MODERN_STATE_MASK,
     TURN_LOCK_STATE_MASK,
 )
+from .patches.mana_upgrade import ManaUpgradePatch
 from .patches.required_powers import (
     RequiredPowersPatch,
     resolve_required_powers,

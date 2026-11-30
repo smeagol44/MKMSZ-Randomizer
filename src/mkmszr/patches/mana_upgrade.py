@@ -135,7 +135,9 @@ class ManaUpgradePatch:
         rom.write_u32(HOOK_ROM, jal(MODULE_K0))
         where = ", ".join(f"+0x{offset:02X} bit {bit}" for offset, bit in self.locations) or "none"
         return (
-            f"Mana recharge upgrade: module 0x{MODULE_K0:08X} (ROM 0x{MODULE_ROM:08X}, "
-            f"0x{MODULE_ALLOC_SIZE:X} bytes); hook 0x{HOOK_VA:08X}; Mana locations {where}; "
-            f"restart by level {RESTART_BY_LEVEL}",
+            (
+                f"Mana recharge upgrade: module 0x{MODULE_K0:08X} (ROM 0x{MODULE_ROM:08X}, "
+                f"0x{MODULE_ALLOC_SIZE:X} bytes); hook 0x{HOOK_VA:08X}; Mana locations {where}; "
+                f"restart by level {RESTART_BY_LEVEL}"
+            ),
         )
