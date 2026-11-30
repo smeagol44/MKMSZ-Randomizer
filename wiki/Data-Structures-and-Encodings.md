@@ -220,6 +220,8 @@ What the data shows:
 - **Check.** The payload's output equals the Python reference in every stage at five positions each; the key grant is as in v07.
 - **Proof** `MKMSZR_minimap_all-stages_proof_v08.z64`, SHA-256 `c88cdb017b0686399734e1d823efea46b2e2a3711660d3dc5b4af6a712e57d2c`, CRC1/CRC2 `0xB706FEDD / 0x6AC48D43`.
 
+**Minimap proof v09 (2026-11-30): Implementation/static-simulation confirmed; runtime Pending the owner.** Builder `MKMSZR_build_minimap_proof_v09.py`. The owner sent a photoshopped v08 screenshot asking for each elevator's whole path as one shaft-coloured column. Rule: the columns whose pixel centres lie on the platform (about 2 pixels) are shaft from the platform's floor row down to the row above the floor below, over whatever was drawn there. The payload's output still equals the Python reference in every stage. Proof `MKMSZR_minimap_all-stages_proof_v09.z64`, SHA-256 `1d40db62ce1ec4e2c3f4931368853aefe764d53ffde060da67114d03608be3dc`, CRC1/CRC2 `0xB706FEDD / 0x6AC48D43`.
+
 ## Permanent image package
 
 **Static-confirmed** (loader `0x80002DC8`; checked byte-for-byte against a gameplay save state for file `0x5D`). Stage and common image banks (global files such as `0x5D` common, `0x5E` title, `0x5F` and the per-stage banks; flag `1` in the file table) are LZW packages (see [ROM overlay and resource map](ROM-Overlay-and-Resource-Map)). They decode to:
