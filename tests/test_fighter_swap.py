@@ -32,7 +32,8 @@ SEKTOR_BUILD_SHA256 = "e35df9c55330ff6d2ce2d19fab7c357c421e3b0884f3a4a7826ca62df
 # Since 2026-11-29 the host enters the knockdown at his own lying frame (the pit fall's pose on
 # the ground, common_moves.knockdown_entries); before: 36d00d33...
 # Since 2026-11-30 the first Scorpion's palette (type 0x12) takes the fighter's colours; before: cd620a98...
-SEKTOR_CLI_SHA256 = "f79e2655bb28ac98f72fb34f54a25cb439c5a49b06bd8c8338e923ea64b1a811"
+# Since 2026-11-30 the Inventory HUD reloads its data when its arena block was reused; before: f79e2655...
+SEKTOR_CLI_SHA256 = "b96ad2507ee672a82e1be811c67f4414cd6ca88efe0fd50cb0e5275b334ed53b"
 
 
 def test_config_accepts_the_fighters_and_requires_classic_specials() -> None:
@@ -129,7 +130,8 @@ def test_cli_sektor_build_is_pinned(tmp_path: Path) -> None:
 # Since SMRE step 1 (owner, 2026-11-27): the forceballs no longer turn at the start, pure MKT
 # (with the turn: 96fbf32a...).
 # Since 2026-11-30 the first Scorpion's palette (type 0x12) takes the fighter's colours; before: 1296f815...
-REPTILE_CLI_SHA256 = "c12abc5ca4f8c473bf94c2bcddc87b75d5f817be7ffead2e7dadae9999b768d9"
+# Since 2026-11-30 the Inventory HUD reloads its data when its arena block was reused; before: c12abc5c...
+REPTILE_CLI_SHA256 = "e8cfdd7d60fd2b2bc4d0e06e85bc246f637f733f6fa82267105175cfaa35f405"
 
 
 @needs_roms
@@ -243,7 +245,8 @@ def test_cyber_smoke_cli_composition(tmp_path: Path) -> None:
     # v22 (2026-11-29): his MKT throw as MKT plays it (grab and throw phases, the last throw frame
     # held, then stance; phase_slots "phases:2"); v21 8e880ade..., v20 e624b3da...
     # 2026-11-30: the first Scorpion's palette takes his colours (before: fbd023b1...)
-    assert hashlib.sha256(rom).hexdigest() == "e59fd70963c6ef2e8c61249627efde17a20e1792b9de151853da275039e700bf"
+    # 2026-11-30: the Inventory HUD reloads its data when its arena block was reused (e59fd709...)
+    assert hashlib.sha256(rom).hexdigest() == "443a961d753f81f6e31126a4de2e42b42ee51e5e0b2f5c513fdbcc86bef20842"
     start = fs._be32(rom, body_build.FILE_TABLE_87)
     end = fs._be32(rom, body_build.FILE_TABLE_87 + 4)
     assert end - start <= body_build.PRODUCT_END

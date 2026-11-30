@@ -43,6 +43,7 @@ from ..mips import (
     sllv,
     sltiu,
     sltu,
+    split_address,
     srl,
     subu,
     sw,
@@ -588,38 +589,53 @@ def _build_hud_data(rom: RomImage, *, required_count: int | None) -> tuple[bytes
 
 
 def _ensure_data_code() -> bytes:
+    """Return the HUD data block (KSEG1), DMA-loading it into a fresh arena allocation when the
+    cached one is gone.
+
+    The block lives in the native bump arena, which the game frees back to earlier marks
+    (``0x80066478``) and resets (``0x80066390``) at its own times; a later allocation can then
+    reuse its memory while the cursor climbs past it again. Checking only that the cursor is
+    above the block (v20/v21) let a reused block pass: after Bridge's dinosaur miniboss drops
+    its item, the next Inventory open drew text through a palette pointer read from overwritten
+    data and faulted in the palette upload (owner save states, 2026-11-30). The allocator
+    writes a footer at each block's end holding the previous cursor; later allocations start
+    past it, so the footer is intact exactly while the block is a live allocation. The block is
+    reused unless the cursor is at or above its end and its footer still names the cursor it
+    was allocated from (``block - 8``)."""
+
+    ptr_hi, ptr_lo = split_address(HUD_STATE_DATA_PTR_K1)
+    cur_hi, cur_lo = split_address(ARENA_CURSOR_VA)
     e = Emitter()
     e.emit(
         addiu("sp", "sp", -0x18),
         sw("ra", 0x14, "sp"),
         sw("s0", 0x10, "sp"),
-        *address_words("t0", HUD_STATE_DATA_PTR_K1),
-        lw("s0", 0, "t0"),
+        lui("t0", ptr_hi),
+        lw("s0", ptr_lo, "t0"),
     )
     e.beq("s0", "zero", "load")
-    e.emit(NOP)
+    e.emit(lui("t1", cur_hi))  # delay slot
     e.emit(
-        *address_words("t1", ARENA_CURSOR_VA),
-        lw("t1", 0, "t1"),
-        addiu("t2", "s0", HUD_DATA_SIZE),
-        sltu("t2", "t1", "t2"),
+        lw("t1", cur_lo, "t1"),
+        addiu("t2", "s0", HUD_DATA_SIZE),  # the block's end: its footer
+        sltu("t3", "t1", "t2"),
     )
-    e.beq("t2", "zero", "ready")
+    e.bne("t3", "zero", "load")  # the cursor is below the block's end: freed
+    e.emit(lw("t3", 4, "t2"))  # delay slot: the footer's previous cursor
+    e.emit(addiu("t4", "s0", -8))
+    e.beq("t3", "t4", "ready")  # still the allocation it was made from
     e.emit(NOP)
     e.label("load")
+    e.emit(jal(ARENA_ALLOC_VA), addiu("a0", "zero", HUD_DATA_SIZE))
     e.emit(
-        addiu("a0", "zero", HUD_DATA_SIZE),
-        jal(ARENA_ALLOC_VA),
-        NOP,
         _move("s0", "v0"),
         *address_words("a0", HUD_DATA_ROM),
         _move("a1", "s0"),
         addiu("a2", "zero", HUD_DATA_SIZE),
-        addiu("a3", "zero", 2),
         jal(ROM_DMA_VA),
-        NOP,
-        *address_words("t0", HUD_STATE_DATA_PTR_K1),
-        sw("s0", 0, "t0"),
+        addiu("a3", "zero", 2),
+        lui("t0", ptr_hi),
+        sw("s0", ptr_lo, "t0"),
     )
     e.label("ready")
     e.emit(

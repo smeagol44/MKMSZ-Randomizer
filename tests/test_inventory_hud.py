@@ -131,7 +131,8 @@ def test_runtime_helpers_fit_exact_production_tail() -> None:
 
 def test_first_load_initializes_exact_hud_allocation_size() -> None:
     helper = _ensure_data_code()
-    needle = words_blob([addiu("a0", "zero", HUD_DATA_SIZE), jal(ARENA_ALLOC_VA)])
+    # the size is set in the allocator call's delay slot
+    needle = words_blob([jal(ARENA_ALLOC_VA), addiu("a0", "zero", HUD_DATA_SIZE)])
     assert needle in helper
 
 
@@ -187,3 +188,44 @@ def test_pipeline_places_inventory_hud_after_global_runtime_owners() -> None:
     hud_index = types.index(InventoryHudPatch)
 
     assert global_index < progression_index < required_index < hud_index
+
+
+def _run_ensure(ptr: int, cursor: int, footer: int | None) -> tuple[int, list[int]]:
+    """Execute the HUD data helper; returns (v0, calls made out of it)."""
+
+    from mips_eval import Machine
+
+    from mkmszr.patches import inventory_hud as ih
+
+    m = Machine(ih._ensure_data_code(), ih.ENSURE_DATA_VA)
+    m.store(ih.HUD_STATE_DATA_PTR_K1, ptr)
+    m.store(ih.ARENA_CURSOR_VA, cursor)
+    if footer is not None:
+        m.store(ptr + HUD_DATA_SIZE + 4, footer)
+    m.regs[29], m.regs[31] = 0x800FE000, 0x80001000
+    calls = []
+    stop = m.run(ih.ENSURE_DATA_VA)
+    while stop.kind == "call":
+        calls.append(stop.target)
+        if stop.target == ih.ARENA_ALLOC_VA:
+            m.regs[2] = 0x80280008  # the fresh block
+        stop = m.run(stop.resume)
+    assert stop.kind == "return"
+    return m.regs[2], calls
+
+
+def test_hud_data_reloads_when_its_arena_block_was_reused() -> None:
+    """Owner save states (2026-11-30, Bridge after the dinosaur miniboss): the cached block had
+    been freed and reused while the cursor climbed past it again; the footer at its end shows
+    whether it is still the live allocation."""
+
+    from mkmszr.patches import inventory_hud as ih
+
+    block = 0x802718A0
+    end = block + HUD_DATA_SIZE
+    fresh = [ih.ARENA_ALLOC_VA, ih.ROM_DMA_VA]
+    assert _run_ensure(0, 0x80270000, None) == (0xA0280008, fresh)  # first load
+    assert _run_ensure(block, end, block - 8) == (block | 0x20000000, [])  # live: reused as is
+    assert _run_ensure(block, 0x80282B40, block - 8) == (block | 0x20000000, [])  # live, more above
+    assert _run_ensure(block, block - 0x100, block - 8)[1] == fresh  # freed: cursor below its end
+    assert _run_ensure(block, 0x80282B40, 0x32BBF01E)[1] == fresh  # reused (the save state)
