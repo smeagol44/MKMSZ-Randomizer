@@ -47,6 +47,12 @@ EDITION_NAME_MAX_LENGTH = 12
 EDITION_SUFFIX = " EDITION"
 EDITION_ALLOWED = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -")
 TITLE_PIXELS_RESOURCE = "title_typeset_ci8.b64"
+# Title wordmarks (same 296x34 ink bounds at [12, 308) x [74, 108); every other pixel equal):
+# RANDOMIZER for the randomizer, CHARSWAP'D when the randomizer is off (owner, 2026-11-30).
+TITLE_ART_RESOURCES = {
+    "randomizer": TITLE_PIXELS_RESOURCE,
+    "charswapd": "title_typeset_ci8_charswapd.b64",
+}
 EDITION_FONT_RESOURCE = "title_edition_font.b64"
 
 # These 15 stock-unused CI8 entries provide a shared title-art/edition ramp.
@@ -106,8 +112,8 @@ def edition_text(value: str | None) -> str:
     return normalize_edition_name(value) + EDITION_SUFFIX
 
 
-def _title_pixels() -> bytes:
-    resource = files("mkmszr.data").joinpath(TITLE_PIXELS_RESOURCE)
+def _title_pixels(art: str = "randomizer") -> bytes:
+    resource = files("mkmszr.data").joinpath(TITLE_ART_RESOURCES[art])
     pixels = zlib.decompress(base64.b64decode(resource.read_bytes(), validate=True))
     if len(pixels) != TITLE_CANVAS_WIDTH * TITLE_CANVAS_HEIGHT:
         raise AssertionError("embedded title pixel count drifted")
@@ -376,6 +382,7 @@ def _build_title_package(
     name: str | None,
     *,
     fixed_rainbow: bool = False,
+    art: str = "randomizer",
 ) -> bytes:
     decoded = bytearray(_lzw_decompress(stock_comp))
     if len(decoded) != TITLE_DECODED_SIZE:
@@ -383,7 +390,7 @@ def _build_title_package(
             f"unexpected decoded title size 0x{len(decoded):X}; expected 0x{TITLE_DECODED_SIZE:X}"
         )
 
-    pixels = bytearray(_title_pixels())
+    pixels = bytearray(_title_pixels(art))
     _render_edition(pixels, name)
     if fixed_rainbow:
         _fixed_rainbow_pixels(pixels)
@@ -414,9 +421,13 @@ class TitleBrandingPatch:
         self,
         edition_name: str | None = DEFAULT_EDITION_NAME,
         outfit: OutfitConfig | None = None,
+        art: str = "randomizer",
     ):
+        if art not in TITLE_ART_RESOURCES:
+            raise ValueError(f"title art must be one of {', '.join(TITLE_ART_RESOURCES)}")
         self.edition_name = normalize_edition_name(edition_name)
         self.outfit = outfit or OutfitConfig()
+        self.art = art
 
     def apply(self, rom: RomImage, context: PatchContext) -> tuple[str, ...]:
         mode = self.outfit.mode.lower()
@@ -440,6 +451,7 @@ class TitleBrandingPatch:
             stock_comp,
             self.edition_name,
             fixed_rainbow=mode == "rainbow",
+            art=self.art,
         )
         title_end = TITLE_STOCK_ROM_START + len(compressed)
 
@@ -452,7 +464,7 @@ class TitleBrandingPatch:
             rom.write_u16(TITLE_PALETTE_ROM + index * 2, replacement)
 
         return (
-            f"installs the approved 16-color typeset title art ({mode} outfit palette)",
+            f"installs the approved 16-color typeset title art ({self.art} wordmark, {mode} outfit palette)",
             (
                 f"bakes {edition_text(self.edition_name)} into the shared "
                 "16-color CI8 title palette at y~114"

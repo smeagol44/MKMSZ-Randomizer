@@ -46,3 +46,8 @@ def test_randomizer_off_is_wired() -> None:
         assert f'"{group}"' in app
     assert "randomizerOff: randomizerOff.checked" in app
     assert "randomizer=not bool(web_randomizer_off)," in worker
+    # the title character and seed are locked while it is on (owner, 2026-11-30), the title
+    # being the fighter's "<NAME> EDITION"
+    assert "if (off) editionName.value = FIGHTER_TITLES[selectedFighter];" in app
+    assert "for (const control of [editionName, seed, randomSeedButton]) lock(control);" in app
+    assert "if (!editionValue || randomizerOff.checked) editionValue = FIGHTER_TITLES[selectedFighter];" in app

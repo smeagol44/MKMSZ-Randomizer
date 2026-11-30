@@ -149,6 +149,15 @@ Runtime evidence:
 
 The old PR #41 wrapper at ROM `0x9ADE0` / VA `0x8009A1E0` remains **Rejected / failed** because the production pickup-persistence composition already owns that region. The browser's guard failure was the negative control that exposed the overlap. PR #42 merged the corrected no-cave implementation as `cebfe39c92e96590efbf571ee338467e2b7dc368`.
 
+### Randomizer off: CHARSWAP'D branding (2026-11-30)
+
+Owner request: a build with the randomizer turned off (`patches/fighter_only.py`, a vanilla game with a swapped fighter) is not called "Randomizer".
+
+- **Title art.** `title_typeset_ci8_charswapd.b64`, supplied by the owner (`MKMSZR-CHARSWAPD-title-assets.zip`), replaces the RANDOMIZER wordmark with CHARSWAP'D in the same 296×34 ink bounds `[12, 308) × [74, 108)`. Every other pixel is identical to the RANDOMIZER art (static check: only rows 74–107 differ), so the plaque, the 16-colour palette contract, the six tiles, the LZW package and the `<NAME> EDITION` line are shared. Decoded SHA-256 `6a6fa49d042f7ada0c7eb2ffec7ef5bacfb4c0b5c0ec3ccdec7bd5f8d2c1face`. `TitleBrandingPatch(art="charswapd")`; the randomizer keeps `title_typeset_ci8.b64`.
+- **Legal screen.** The wordmark line reads `C H A R S W A P ' D` (`BootBrandingPatch(wordmark="charswapd")`; 19 characters in the 20-byte slot at `0xAF9B3`; the legal font draws `'`, as the seeded boot phrases already use it).
+- **Web.** While "Turn off randomizer" is on, Title character and Seed (with Randomize) are locked; the title is the fighter's `<NAME> EDITION`, also enforced at build time. The seed still picks the legal screen's joke line.
+- **Static check** (`MKMSZR_cyber-smoke_randomizer-off_build_v05.z64`, SHA-256 `d51aa6ae155a07077a3e139c8f7cc0d9cfde06560de68258271e58413f491f53`): the legal line reads `C H A R S W A P ' D`, and title file `0x5E` decodes to the CHARSWAP'D art with `SMOKE EDITION`. Runtime Pending the owner.
+
 ## Visual acceptance evidence
 
 | Presentation | Evidence | Accepted observation / limit |

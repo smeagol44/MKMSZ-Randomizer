@@ -370,9 +370,9 @@ def _patch_fighter_only(rom: RomImage, config: RandomizerConfig, fighter_donor: 
     validate_mkt_n64_rev2(fighter_donor)
     patches = [
         FighterOnlyPatch(config.fighter, fighter_donor, config.outfit),
-        BootBrandingPatch(config.edition_name),
+        BootBrandingPatch(config.edition_name, wordmark="charswapd"),
         BootLogoBypassPatch(),
-        TitleBrandingPatch(config.edition_name, config.outfit),
+        TitleBrandingPatch(config.edition_name, config.outfit, art="charswapd"),
     ]
     if config.audio_fifo_fix:
         patches.append(AudioFifoReservePatch())
