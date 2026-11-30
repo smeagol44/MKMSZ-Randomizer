@@ -31,7 +31,8 @@ SEKTOR_BUILD_SHA256 = "e35df9c55330ff6d2ce2d19fab7c357c421e3b0884f3a4a7826ca62df
 # was 0c739f81... (v61: 7fe0ed36...).
 # Since 2026-11-29 the host enters the knockdown at his own lying frame (the pit fall's pose on
 # the ground, common_moves.knockdown_entries); before: 36d00d33...
-SEKTOR_CLI_SHA256 = "cd620a989a461e57eac9b38f7c8c8104a09503541075f8a85eb9aaab3d2511db"
+# Since 2026-11-30 the first Scorpion's palette (type 0x12) takes the fighter's colours; before: cd620a98...
+SEKTOR_CLI_SHA256 = "f79e2655bb28ac98f72fb34f54a25cb439c5a49b06bd8c8338e923ea64b1a811"
 
 
 def test_config_accepts_the_fighters_and_requires_classic_specials() -> None:
@@ -127,7 +128,8 @@ def test_cli_sektor_build_is_pinned(tmp_path: Path) -> None:
 # Spit's splash on the enemy hit, MKT's flip and mirrored art (composition v03 was 31c22f52...).
 # Since SMRE step 1 (owner, 2026-11-27): the forceballs no longer turn at the start, pure MKT
 # (with the turn: 96fbf32a...).
-REPTILE_CLI_SHA256 = "1296f815cfcdc5a7d01d5c2ab514739d4021b934048a034d1d52d55484a53c65"
+# Since 2026-11-30 the first Scorpion's palette (type 0x12) takes the fighter's colours; before: 1296f815...
+REPTILE_CLI_SHA256 = "c12abc5ca4f8c473bf94c2bcddc87b75d5f817be7ffead2e7dadae9999b768d9"
 
 
 @needs_roms
@@ -240,7 +242,8 @@ def test_cyber_smoke_cli_composition(tmp_path: Path) -> None:
     rom = output.read_bytes()
     # v22 (2026-11-29): his MKT throw as MKT plays it (grab and throw phases, the last throw frame
     # held, then stance; phase_slots "phases:2"); v21 8e880ade..., v20 e624b3da...
-    assert hashlib.sha256(rom).hexdigest() == "fbd023b1ed355fcaea31a34652fe9d44af8110df3b0349415bef6e12fd2f175e"
+    # 2026-11-30: the first Scorpion's palette takes his colours (before: fbd023b1...)
+    assert hashlib.sha256(rom).hexdigest() == "e59fd70963c6ef2e8c61249627efde17a20e1792b9de151853da275039e700bf"
     start = fs._be32(rom, body_build.FILE_TABLE_87)
     end = fs._be32(rom, body_build.FILE_TABLE_87 + 4)
     assert end - start <= body_build.PRODUCT_END
