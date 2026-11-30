@@ -178,6 +178,11 @@ Final word → `0x801AE6F0`; `0x802C0FA8` receives the address after it.
 - **Check.** The payload's map equals the reviewed render byte for byte. Simulated: the keys appear in slots 7–9, a used key is not put back, and the reset handling is as in v04.
 - **Proof** `MKMSZR_minimap_water_proof_v05.z64`, SHA-256 `e2a9401a601770b0dc45a9691e089f2ebf99a7621747337811ca025f945cfae2`, CRC1/CRC2 `0xB706FEDD / 0x6AC48D43` (the same as v04: the checksum covers only the first 1 MiB and only the payload changed).
 
+**Minimap proof v06 (2026-11-30): Implementation/static-simulation confirmed; runtime Pending the owner.** Builder `MKMSZR_build_minimap_proof_v06.py`. Owner on v05 (two screenshots): on a rope, the map showed Sub-Zero inside a wall. Matching the screenshots' maps against the render puts him on the ropes at x −1883 (y ≈ 10244) and x −5189 (y ≈ 7027). Both ropes hang through a gap about 3 pixels wide between two corridor floors (y 10442, x −2110…−1667; y 7114, x −5396…−4964). A point in the gap above floor level has no floor within 900 below it and no wall on both sides, so it was neither room nor shaft, and the pocket rules filled it as wall.
+- **Rule: a rope's column is open.** Every non-solid point within 150 units of an *active* rope, between its top and its bottom, is shaft unless it is room (59 pixels change). Inactive ropes are left out, so their shafts do not show before they come down.
+- **Check.** The payload's map equals the reviewed render byte for byte; key grant and reset handling simulate as in v05.
+- **Proof** `MKMSZR_minimap_water_proof_v06.z64`, SHA-256 `c1f1b656fa088b0678cb3cbee6799caa593ce6ecde54d6ea8d1d0224472f0afe`, CRC1/CRC2 `0xB706FEDD / 0x6AC48D43`.
+
 ## Permanent image package
 
 **Static-confirmed** (loader `0x80002DC8`; checked byte-for-byte against a gameplay save state for file `0x5D`). Stage and common image banks (global files such as `0x5D` common, `0x5E` title, `0x5F` and the per-stage banks; flag `1` in the file table) are LZW packages (see [ROM overlay and resource map](ROM-Overlay-and-Resource-Map)). They decode to:
