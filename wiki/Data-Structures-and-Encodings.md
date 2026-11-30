@@ -252,6 +252,13 @@ What the data shows:
 - **Known limits.** The magic word does not identify the build: after a soft reset into a different ROM, the old blob would run. Production must put a build identifier in the magic.
 - **Proof** `MKMSZR_minimap_full-seed_proof_v11.z64`, SHA-256 `ba5b6ecbb4ff0b1d9f0ebe89e13647878c7b4ebd2e6fbe17c7630a4465cf8ea1`, CRC1/CRC2 `0xDAC7CF13 / 0xF005EB4B`.
 
+**Minimap proof v12 = production proof B (2026-11-30): Implementation/static-simulation confirmed; runtime Pending the owner.** Builder `MKMSZR_build_minimap_proof_v12.py`, reusing v11's code.
+- **Base.** The CLI's "Randomizer off" build with Cyber Smoke: seed `MINIMAP-B1` (it only seeds the boot screen), 16 MiB, SHA-256 `6e4c892683b864639ab0773142031a5cc0a1e8c27d938bf9e4ecf29356702078`, byte-identical to the CLI's output.
+- **Minimap.** Integrated as in proof A. Position: the owner chose, after proof A, to move the map 18 pixels down, to y 28, just under the health bars (the tiles draw at (260, 28) and (260, 52), the readout at y 78).
+- **Build differences only.** The stock key and crystal records are green. The resident words replace orphaned legal text at `0x800AEE34`, guarded against the clean bytes; this build also composes boot branding, which repoints all 13 legal strings. The pack sits in the free 64 KiB block at ROM `0xFE0000`.
+- **Check.** As v11 in the MIPS evaluator: the windows of all eight stages equal the reference; the reset handling and the readout behave the same.
+- **Proof** `MKMSZR_minimap_randomizer-off_proof_v12.z64`, SHA-256 `bb02fb6b6ad6edcc66d2fe5e4192efd3038320d21f048d18bfa54524cc7db1f6`, CRC1/CRC2 `0xEF99E68C / 0x0BAEF997`.
+
 ## Permanent image package
 
 **Static-confirmed** (loader `0x80002DC8`; checked byte-for-byte against a gameplay save state for file `0x5D`). Stage and common image banks (global files such as `0x5D` common, `0x5E` title, `0x5F` and the per-stage banks; flag `1` in the file table) are LZW packages (see [ROM overlay and resource map](ROM-Overlay-and-Resource-Map)). They decode to:
