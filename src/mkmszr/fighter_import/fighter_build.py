@@ -651,8 +651,8 @@ def build(clean: bytes, mkt: bytes, name: str, *, link_va: int = LINK_VA,
         host.emit_transfer_thunk(a, f"{move}_thunk", selectors[move])
         if power == "ice_blast":
             gate, default = lower_special.ICE_BLAST_GATE, lower_special.ICE_BLAST_STOCK_TIER
-        else:
-            gate, default = lower_special.GATES[power], None
+        else:  # a run-with-block special may take another slot's tier (description specials gate)
+            gate, default = lower_special.GATES[tune.get("gate", power)], None
         alive: tuple[str, ...] = ()
         if move in per_move:
             alive = (f"{move}_alive", *(f"{m}_alive" for m in shared_limit))

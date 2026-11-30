@@ -5,7 +5,15 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from . import air_throw, body_build, commands, cyber_smoke_ambient, effects, lower_air_throw
+from . import (
+    air_throw,
+    body_build,
+    commands,
+    cyber_smoke_ambient,
+    effects,
+    lower_air_throw,
+    lower_special,
+)
 from . import lower_projectile as lp
 from .mips import Assembler
 
@@ -75,7 +83,8 @@ def link(
         _guarded(rom, site, 0x0C00A184, 0x0C000000 | ((a.labels["ambient_tick"] >> 2) & 0x03FFFFFF))
     if move is not None:
         assert fighter.air_throw_floor_px is not None
-        lower_air_throw.emit(a, clean, built, move, slots, floor_datum_px=fighter.air_throw_floor_px)
+        gate = lower_special.GATES[fighter.air_throw_power] if fighter.air_throw_power else None
+        lower_air_throw.emit(a, clean, built, move, slots, floor_datum_px=fighter.air_throw_floor_px, gate_va=gate)
         site = lower_air_throw.BLOCK_PRESS_SLOT - VA_TO_ROM
         _guarded(rom, site, lower_air_throw.STOCK_BLOCK_PRESS, a.labels["air_block_press"])
     blob = a.link()

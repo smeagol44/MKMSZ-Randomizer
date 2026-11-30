@@ -90,6 +90,7 @@
       "face": false,
       "donor_ticks": 2,
       "trigger": "run_with_block",
+      "gate": "ice_blast_air",
       "effects": {
         "30": {
           "animation": "0x800CC77C",
@@ -117,6 +118,7 @@
     "invisibility": "0x40"
   },
   "air_throw_floor_px": 112,
+  "air_throw_power": "ice_clone",
   "ambient_smoke_offset_px": 52,
   "help": {
     "ice-blast": [
@@ -148,11 +150,7 @@
         "AN UPPERCUT."
       ]
     ],
-    "air-ice-blast": "empty",
-    "ice-clone": "empty",
-    "ice-shatter": "empty",
-    "super-slide": "stock",
-    "freeze-on-contact": [
+    "air-ice-blast": [
       [
         "INVISIBILITY"
       ],
@@ -167,13 +165,31 @@
         "ACTIVE."
       ]
     ],
+    "ice-clone": [
+      [
+        "AIR GRAB"
+      ],
+      [
+        "BLOCK IN THE AIR,",
+        "NEAR AN AIRBORNE",
+        "ENEMY."
+      ],
+      [
+        "GRABS THE ENEMY",
+        "AND SLAMS THEM",
+        "TO THE GROUND."
+      ]
+    ],
+    "ice-shatter": "empty",
+    "super-slide": "stock",
+    "freeze-on-contact": "empty",
     "polar-blast": "stock"
   },
   "icons": {
     "palette": "0x800BC3E4",
     "background": [
-      "0xB0B5D9",
-      "0x161428"
+      "0x5A6690",
+      "0x080A14"
     ],
     "slots": {
       "ice-blast": {
@@ -199,10 +215,11 @@
           }
         ],
         "crop": [
-          -22,
-          -1,
-          112
-        ]
+          -28,
+          2,
+          104
+        ],
+        "outline": "0x05050A"
       },
       "slide": {
         "layers": [
@@ -215,10 +232,11 @@
           }
         ],
         "crop": [
-          -23,
-          44,
-          111
-        ]
+          -20,
+          48,
+          96
+        ],
+        "outline": "0x05050A"
       },
       "directional-ice": {
         "layers": [
@@ -235,35 +253,13 @@
           }
         ],
         "crop": [
-          -39,
-          -9,
-          90
-        ]
-      },
-      "air-ice-blast": "empty",
-      "ice-clone": "empty",
-      "ice-shatter": "empty",
-      "super-slide": {
-        "layers": [
-          {
-            "anim": {
-              "table": 0,
-              "slot": 10,
-              "frame": 2
-            },
-            "ghosts": {
-              "count": 2,
-              "dx": -13
-            }
-          }
+          -38,
+          -6,
+          88
         ],
-        "crop": [
-          -48,
-          36,
-          139
-        ]
+        "outline": "0x05050A"
       },
-      "freeze-on-contact": {
+      "air-ice-blast": {
         "layers": [
           {
             "fx": {
@@ -283,11 +279,54 @@
           }
         ],
         "crop": [
-          -50,
-          -14,
-          132
-        ]
+          -44,
+          -8,
+          116
+        ],
+        "outline": "0x05050A"
       },
+      "ice-clone": {
+        "layers": [
+          {
+            "anim": {
+              "table": 0,
+              "slot": 35,
+              "phase": 1,
+              "frame": 1,
+              "branch": true
+            }
+          }
+        ],
+        "crop": [
+          -36,
+          -4,
+          88
+        ],
+        "outline": "0x05050A"
+      },
+      "ice-shatter": "empty",
+      "super-slide": {
+        "layers": [
+          {
+            "anim": {
+              "table": 0,
+              "slot": 10,
+              "frame": 2
+            },
+            "ghosts": {
+              "count": 2,
+              "dx": -13
+            }
+          }
+        ],
+        "crop": [
+          -44,
+          40,
+          124
+        ],
+        "outline": "0x05050A"
+      },
+      "freeze-on-contact": "empty",
       "polar-blast": "stock"
     }
   }
