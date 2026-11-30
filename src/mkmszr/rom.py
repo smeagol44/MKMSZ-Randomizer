@@ -128,6 +128,11 @@ class RomImage:
         return cls.from_bytes(path.read_bytes(), require_clean=require_clean)
 
     @property
+    def original(self) -> bytes:
+        """The canonical (clean, normalized) source bytes; never modified."""
+        return self._original
+
+    @property
     def source_sha256(self) -> str:
         return hashlib.sha256(self._original).hexdigest()
 

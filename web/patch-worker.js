@@ -61,6 +61,7 @@ const PATCH_PY = [
   "    audio_fifo_fix=not bool(web_disable_audio_fix),",
   "    fighter=str(web_fighter),",
   "    randomizer=not bool(web_randomizer_off),",
+  "    minimap=bool(web_minimap),",
   "    game_settings=GameSettingsConfig(",
   "        turn_lock=bool(web_turn_lock),",
   "        attack_modern=bool(web_attack_modern),",
@@ -252,6 +253,7 @@ function setPatchGlobals(config, hasDonor) {
   pyodide.globals.set("web_disable_audio_fix", config.disableAudioFix);
   pyodide.globals.set("web_fighter", config.fighter ?? "sub-zero");
   pyodide.globals.set("web_randomizer_off", Boolean(config.randomizerOff));
+  pyodide.globals.set("web_minimap", Boolean(config.minimap));
 }
 
 async function patchRom(message) {

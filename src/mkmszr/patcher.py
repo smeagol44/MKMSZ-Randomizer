@@ -59,6 +59,7 @@ from .patches.inventory_boxes import (
     TURN_LOCK_STATE_MASK,
 )
 from .patches.mana_upgrade import ManaUpgradePatch
+from .patches.minimap import MinimapPatch, plan_keys, stock_keys
 from .patches.required_powers import (
     RequiredPowersPatch,
     resolve_required_powers,
@@ -304,6 +305,12 @@ def build_pipeline(
             raise PatchError(f"fighter {config.fighter} requires the MKT donor ROM")
         validate_mkt_n64_rev2(fighter_donor)
         patches.append(FighterSwapPatch(config.fighter, fighter_donor, config.outfit))
+    if config.minimap:
+        # The minimap composes after everything: its guards require the texture-storage top,
+        # the bar-process hook, the BOX region's spare zeros and its ROM pack to be unowned.
+        if materialization_plan is None:
+            raise PatchError("the minimap needs the global item plan (its key colours)")
+        patches.append(MinimapPatch(plan_keys(materialization_plan), randomizer=True))
     return PatchPipeline(patches)
 
 
@@ -385,6 +392,8 @@ def _patch_fighter_only(rom: RomImage, config: RandomizerConfig, fighter_donor: 
     ]
     if config.audio_fifo_fix:
         patches.append(AudioFifoReservePatch())
+    if config.minimap:
+        patches.append(MinimapPatch(stock_keys(), randomizer=False))
     results = PatchPipeline(patches).apply(rom, PatchContext(seed=config.seed))
     crc1, crc2 = rom.update_header_crc()
     _, stock_xp = resolve_required_powers("vanilla", None, config.seed)  # the stock Fortress gate

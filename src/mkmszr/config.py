@@ -59,12 +59,17 @@ class RandomizerConfig:
     # and his outfit, the audio fix, the logo bypass and the title branding; every randomizer
     # setting is ignored. Only with an imported fighter.
     randomizer: bool = True
+    # The minimap (owner, 2026-11-30): a 48x48 map of the stage around the player, top right;
+    # available with the randomizer on or off.
+    minimap: bool = False
 
     def __post_init__(self) -> None:
         if self.fighter not in FIGHTERS:
             raise ValueError(f"fighter must be one of {', '.join(FIGHTERS)}")
         if type(self.randomizer) is not bool:
             raise ValueError("randomizer must be a boolean")
+        if type(self.minimap) is not bool:
+            raise ValueError("minimap must be a boolean")
         if not self.randomizer and self.fighter == "sub-zero":
             raise ValueError("turning the randomizer off needs an imported fighter")
         if self.fighter != "sub-zero" and self.game_settings.specials_modern:
