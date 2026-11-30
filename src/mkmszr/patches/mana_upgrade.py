@@ -20,9 +20,16 @@ Three pieces, all in the shared raw-loaded file ``0x1A``:
   it restores that ``v0`` on return.
 * **marks** (same gap): replaces the quad set-up call ``jal 0x8001EAE4`` at ``0x8005CEF4``, in
   the block whose earlier set-up call carries the BOX indicator (``0x8005CDCC``). It makes the
-  call, then draws one light-blue "+" per spark with the native glyph routine ``0x80073CEC``:
-  the font's ``-`` (``0x401``), ``I`` (``0x3DA``) and ``-`` again, overlapped into a 5x7 cross,
-  in the stock-resident Ice Blue palette ``0x800B1E68`` (the Power Upgrade herbs' colour).
+  call, then draws one light-blue 5x5 "+" per spark with the native glyph routine
+  ``0x80073CEC``, from the font's ``'`` (1x2), ``-`` (2x1) and ``.`` (1x1) glyphs. Font glyphs
+  carry a drop shadow in colour 15; the marks use their own palette with colour 15 transparent
+  (v02 used stock Ice Blue ``0x800B1E68`` with the ``I``/``-`` glyphs, and the shadows cut the
+  cross: owner screenshot). Colour 1 is Ice Blue's ``0xFF74``.
+
+The palette needs only colour 0 (``+0x04``), 1 (``+0x06``) and 15 (``+0x22``): the routine loads
+256 entries from ``+0x04`` but the glyphs use those three. It sits in the counter's slot, grown by
+the 8 unowned ``FF`` padding bytes before the Temple module to ``[0x801B0880,0x801B08E0)``, and is
+passed by its uncached alias (file ``0x1A`` is raw-loaded without cache maintenance).
 """
 
 from __future__ import annotations
@@ -69,14 +76,27 @@ if RESTART_BY_LEVEL != tuple(RESTART_BASE - n for n in range(len(RESTART_BY_LEVE
 # The marks: a "+" per spark, left to right (screen coordinates, as the BOX indicator's 230/210).
 GLYPH_DRAW_VA = 0x80073CEC  # (palette descriptor, texture id, x, y; 0x10(sp) = 0)
 ICE_BLUE_PALETTE = 0x800B1E68  # stock 16-colour descriptor: colour 1 light blue, 15 navy
+ICE_BLUE = 0xFF74  # its colour 1
 GLYPH_MINUS = 0x401  # "11f": 2 px and its shadow, 1 row
-GLYPH_I = 0x3DA  # "1f": 1 px and its shadow, 7 rows
+GLYPH_TICK = 0x403  # "'": "1f" over 2 rows
+GLYPH_DOT = 0x3F7  # ".": "1f", 1 row
+# A 5x5 cross centred on (x, y + 2): (glyph, dx, dy).
+MARK_GLYPHS = (
+    (GLYPH_TICK, 0, 0),
+    (GLYPH_TICK, 0, 3),
+    (GLYPH_MINUS, -2, 2),
+    (GLYPH_DOT, 0, 2),
+    (GLYPH_MINUS, 1, 2),
+)
 MARKS_X = 101  # owner screenshot: the Ice bar's frame ends near x 96 and centres near y 30
-MARKS_Y = 27
+MARKS_Y = 28  # the cross's centre row on y 30
 MARK_STEP = 7
 
 COUNT_K0 = 0x801B0880  # the retired rainbow-wrapper slot (rainbow is no longer composed)
-COUNT_ALLOC_SIZE = 0x58
+COUNT_ALLOC_SIZE = 0x60  # the retired rainbow slot (0x58) and the 8 FF bytes before the Temple module
+COUNT_CODE_LIMIT = 0x40
+MARK_PALETTE_K0 = COUNT_K0 + COUNT_CODE_LIMIT - 4  # descriptor: colours from +0x04
+MARK_PALETTE_K1 = MARK_PALETTE_K0 | 0x20000000
 COUNT_ROM = EXPANSION_FILE_ROM + (COUNT_K0 - EXPANSION_FILE_RDRAM)
 MODULE_K0 = KEY_STAGE_TABLE_K0 + KEY_STAGE_TABLE_ALLOC_SIZE  # 0x801B0990
 MODULE_ALLOC_SIZE = LIFECYCLE_MODULE_K0 - MODULE_K0  # 0xD0: the whole gap
@@ -119,9 +139,13 @@ def build_counter(locations: tuple[tuple[int, int], ...]) -> bytes:
         e.emit(andi("t1", "t1", 1), addu("v0", "v0", "t1"))
     e.emit(jr("ra"), NOP)
     code = e.finish()
-    if len(code) > COUNT_ALLOC_SIZE:
-        raise PatchError(f"Mana counter is 0x{len(code):X} bytes, over its slot")
-    return code + b"\xff" * (COUNT_ALLOC_SIZE - len(code))
+    if len(code) > COUNT_CODE_LIMIT:
+        raise PatchError(f"Mana counter is 0x{len(code):X} bytes, over its 0x{COUNT_CODE_LIMIT:X}")
+    palette = bytearray(COUNT_ALLOC_SIZE - COUNT_CODE_LIMIT)  # colours 0..14 from +0x04; 15 at +0x22
+    palette[2:4] = ICE_BLUE.to_bytes(2, "big")  # colour 1 (colour 0 and 15 stay transparent)
+    if MARK_PALETTE_K0 + 0x24 > COUNT_K0 + COUNT_ALLOC_SIZE:
+        raise AssertionError("the marks palette's colour 15 must lie in the slot")
+    return code + b"\xff" * (COUNT_CODE_LIMIT - len(code)) + bytes(palette)
 
 
 def _recharge() -> list[int]:
@@ -153,15 +177,14 @@ def _module_body(glyph_k0: int) -> Emitter:
         sw("s0", 0x20, "sp"),
         sw("s1", 0x1C, "sp"),
         jal(QUAD_SETUP_VA),  # the displaced stock call (a0 as the caller set it)
-        NOP,
+        sw("zero", 0x10, "sp"),  # the glyph routine's fifth argument (above the callee's homes)
         jal(COUNT_K0),
-        sw("zero", 0x10, "sp"),  # the glyph routine's fifth argument
-        addu("s0", "v0", "zero"),
+        addiu("s1", "zero", MARKS_X),
     )
-    e.beq("s0", "zero", "done")
-    e.emit(addiu("s1", "zero", MARKS_X))
+    e.beq("v0", "zero", "done")
+    e.emit(addu("s0", "v0", "zero"))
     e.label("loop")
-    for glyph, dx, dy in ((GLYPH_MINUS, -2, 3), (GLYPH_I, 0, 0), (GLYPH_MINUS, 1, 3)):
+    for glyph, dx, dy in MARK_GLYPHS:
         e.emit(
             addiu("a1", "zero", glyph),
             addiu("a2", "s1", dx),
@@ -188,7 +211,7 @@ def build_module() -> tuple[bytes, int]:
     marks_k0 = MODULE_K0 + 4 * len(_recharge())
     glyph_k0 = MODULE_K0 + len(_module_body(MODULE_K0).finish())
     e = _module_body(glyph_k0)
-    high, low = split_address(ICE_BLUE_PALETTE)
+    high, low = split_address(MARK_PALETTE_K1)
     e.emit(lui("a0", high), jump(GLYPH_DRAW_VA), addiu("a0", "a0", low))  # tail call
     code = e.finish()
     if len(code) > MODULE_ALLOC_SIZE:

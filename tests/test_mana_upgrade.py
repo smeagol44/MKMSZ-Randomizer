@@ -95,15 +95,29 @@ def test_no_mana_in_the_pool_keeps_stock_recharge() -> None:
     assert _restart({0x24: 0xFFFFFFFF}, locations=()) == 3
 
 
+def _pixels(glyphs) -> set[tuple[int, int]]:
+    """Body pixels of the drawn glyphs (shadows are transparent in the marks' palette)."""
+
+    body = {mu.GLYPH_TICK: ((0, 0), (0, 1)), mu.GLYPH_MINUS: ((0, 0), (1, 0)), mu.GLYPH_DOT: ((0, 0),)}
+    return {(x + dx, y + dy) for _p, glyph, x, y in glyphs for dx, dy in body[glyph]}
+
+
 def test_one_blue_plus_per_spark_next_to_the_bar() -> None:
     assert _marks({}) == []
-    blue, minus, bar = mu.ICE_BLUE_PALETTE, mu.GLYPH_MINUS, mu.GLYPH_I
     x, y = mu.MARKS_X, mu.MARKS_Y
-    one = [(blue, minus, x - 2, y + 3), (blue, bar, x, y), (blue, minus, x + 1, y + 3)]
-    assert _marks({0x24: 0b01}) == one
+    one = _marks({0x24: 0b01})
+    assert {g[0] for g in one} == {mu.MARK_PALETTE_K1}
+    cross = {(x, y + i) for i in range(5)} | {(x + i, y + 2) for i in range(-2, 3)}
+    assert _pixels(one) == cross  # a 5x5 "+" centred on (x, y + 2)
     three = _marks({0x24: 0b11, 0x3C: 1 << 6})
-    assert len(three) == 9
-    assert [g[2] for g in three[::3]] == [x - 2, x - 2 + mu.MARK_STEP, x - 2 + 2 * mu.MARK_STEP]
+    assert _pixels(three) == {(px + k * mu.MARK_STEP, py) for k in range(3) for px, py in cross}
+
+
+def test_marks_palette_has_transparent_shadow() -> None:
+    slot = mu.build_counter(LOCATIONS)
+    at = mu.MARK_PALETTE_K0 - mu.COUNT_K0
+    colour = lambda i: int.from_bytes(slot[at + 4 + 2 * i : at + 6 + 2 * i], "big")
+    assert (colour(0), colour(1), colour(15)) == (0, mu.ICE_BLUE, 0)
 
 
 def test_modules_fit_their_slices() -> None:
@@ -112,6 +126,6 @@ def test_modules_fit_their_slices() -> None:
     assert mu.MODULE_K0 == 0x801B0990 and mu.MODULE_ROM == 0x00F69170
     assert mu.MODULE_K0 + mu.MODULE_ALLOC_SIZE == 0x801B0A60  # lifecycle v06
     assert mu.MODULE_K0 < marks < mu.MODULE_K0 + mu.MODULE_ALLOC_SIZE
-    assert len(mu.build_counter(LOCATIONS)) == mu.COUNT_ALLOC_SIZE
+    assert len(mu.build_counter(LOCATIONS)) == mu.COUNT_ALLOC_SIZE == 0x60
     assert (mu.COUNT_K0, mu.COUNT_ROM) == (0x801B0880, 0x00F69060)
-    assert mu.COUNT_K0 + mu.COUNT_ALLOC_SIZE <= 0x801B08E0  # Temple special-check module
+    assert mu.COUNT_K0 + mu.COUNT_ALLOC_SIZE == 0x801B08E0  # the Temple special-check module
