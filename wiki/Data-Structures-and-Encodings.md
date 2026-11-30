@@ -183,6 +183,23 @@ Final word → `0x801AE6F0`; `0x802C0FA8` receives the address after it.
 - **Check.** The payload's map equals the reviewed render byte for byte; key grant and reset handling simulate as in v05.
 - **Proof** `MKMSZR_minimap_water_proof_v06.z64`, SHA-256 `c1f1b656fa088b0678cb3cbee6799caa593ce6ecde54d6ea8d1d0224472f0afe`, CRC1/CRC2 `0xB706FEDD / 0x6AC48D43`.
 
+**Minimap proof v07 (2026-11-30): Implementation/static-simulation confirmed; runtime Pending the owner.** Every main stage. Builder `MKMSZR_build_minimap_proof_v07.py`. The owner chose the styles from rendered sheets of all eight stages:
+- **Rooms style** (v06's rules) for Temple, Water, Earth and Fortress.
+- **Open style** for Wind, Fire, Prison and Bridge ("option 2 with gaps"): floors as 1-pixel lines, blocks at least 600 tall as solid wall. A pixel is on a floor when its centre is, and a gap over 30 units between two floors at about the same height keeps at least one empty pixel. Without that, Wind's platforms about 100 units apart (under one pixel) merged into one line.
+- **Not drawn yet:** the Fortress boss rooms (separate arenas) and elevators (owner: later); Earth's traps (owner: dropped).
+- **Storage.** Each stage map is stored per row, run-length encoded: one byte per run, `(length − 1) << 4 | colour`, with lengths 1–16. A record also holds the origin, the size, a row offset table, the stage's stock pickups (word coordinates, since Wind and Fire exceed 32767) and its key list. The eight records take 0.7–1.6 KB each; the payload is `0x2F68` bytes. A ten-entry table indexed by native stage picks the record. Each pass decodes only the window's 48 rows.
+- **Ropes** are drawn over anything but wall and marks, so the open-style stages show them too.
+- **Testing aid.** At each stage load the payload puts the stage's three key items into empty live inventory slots, unless one is already held or its bit in `0x802C0D54` is set:
+  - Wind `0x0E`/`0x0F`/`0x10`: bits 1/4/2.
+  - Water `0x14`–`0x16`: bits 1/2/4.
+  - Earth `0x11`–`0x13`: bits 1/2/4.
+  - Prison `0x1A`–`0x1C`: bits 1/2/4.
+  - Fortress `0x20`–`0x22`: bits 8/0x10/0x20.
+  - Fire `0x17`–`0x19` and Bridge `0x1D`–`0x1F`: no known bit, so only "not held" is checked.
+  - With no empty slot, the key goes into the last slot not holding a key item.
+- **Check.** In the MIPS evaluator, for each stage at five positions, the payload's 48x48 output equals a Python reference built from the decoded map, the live ropes, the pickups, Sub-Zero and the border. The keys are granted as described, and a stage without a record (native 7) draws nothing.
+- **Proof** `MKMSZR_minimap_all-stages_proof_v07.z64`, SHA-256 `1d3e93841ea192de56362e073806ef9df00f061bcd5ddbe84525189e684707ec`, CRC1/CRC2 `0xB706FEDD / 0x6AC48D43`.
+
 ## Permanent image package
 
 **Static-confirmed** (loader `0x80002DC8`; checked byte-for-byte against a gameplay save state for file `0x5D`). Stage and common image banks (global files such as `0x5D` common, `0x5E` title, `0x5F` and the per-stage banks; flag `1` in the file table) are LZW packages (see [ROM overlay and resource map](ROM-Overlay-and-Resource-Map)). They decode to:

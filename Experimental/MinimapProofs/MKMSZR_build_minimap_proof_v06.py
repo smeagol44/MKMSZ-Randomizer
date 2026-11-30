@@ -310,7 +310,7 @@ def sample(segs, blocks, ox: int, oy: int, rope_list=()) -> tuple[Mask, Mask, Ma
     n = MAP_W * K
     step = (1 << SHIFT) / (MUL * K)
     wxs = [ox + (i + 0.5) * step for i in range(n)]
-    wys = [oy + (j + 0.5) * step for j in range(n)]
+    wys = [oy + (j + 0.5) * step for j in range(MAP_H * K)]
     col_floor, col_block = [], []
     for wx in wxs:
         fl = []
@@ -319,7 +319,7 @@ def sample(segs, blocks, ox: int, oy: int, rope_list=()) -> tuple[Mask, Mask, Ma
                 fl.append(ay if bx == ax else ay + (by - ay) * (wx - ax) / max(bx - ax, 1e-9))
         col_floor.append(sorted(fl))
         col_block.append([(b[1], b[3], b in stumps) for b in blocks if b[0] <= wx <= b[2]])
-    solid, room, shaft = (Mask(n, n) for _ in range(3))
+    solid, room, shaft = (Mask(n, MAP_H * K) for _ in range(3))
     for j, wy in enumerate(wys):
         row_block = [(x0, x1) for x0, y0, x1, y1 in blocks if y0 <= wy <= y1]
         for i, wx in enumerate(wxs):
