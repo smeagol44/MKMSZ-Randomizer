@@ -113,8 +113,8 @@ def test_minimap_toggle_is_wired() -> None:
     html = Path("web/index.html").read_text(encoding="utf-8")
     app = Path("web/app.js").read_text(encoding="utf-8")
     worker = Path("web/patch-worker.js").read_text(encoding="utf-8")
-    row = html[html.index('class="toggle-grid randomizer-off-row"') : html.index('id="randomizerFeaturesGroup"')]
-    assert 'id="randomizerOff"' in row and '<input id="minimap" type="checkbox">' in row
+    row = html[html.index('class="mode-options"') : html.index('id="randomizerFeaturesGroup"')]
+    assert 'id="randomizerOff"' in row and '<input id="minimap" type="checkbox" aria-describedby=' in row
     assert 'const minimap = document.querySelector("#minimap");' in app
     assert "minimap: minimap.checked" in app
     assert "minimap.disabled" not in app

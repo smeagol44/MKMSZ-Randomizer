@@ -9,389 +9,303 @@
 </head>
 <body>
   <main class="shell">
-    <section class="hero">
-      <div>
-        <div class="title-lockup">
-          <h1>MKMSZ Randomizer</h1>
-          <span class="beta-badge">BETA</span>
-        </div>
+    <header class="hero">
+      <div class="hero-ice" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="hero-title">
+        <h1><span>MKMSZ</span> <span>Randomizer</span></h1>
         <p class="flavor-quote">"There is no knowledge that is not power"</p>
       </div>
-      <div id="runtimeStatus" class="runtime-status" data-state="loading">Loading Python patcher…</div>
-    </section>
+      <div id="runtimeStatus" class="runtime-status" data-state="loading" role="status">Loading Python patcher…</div>
+    </header>
 
-    <section class="panel">
-      <header class="section-heading">
-        <span class="step">1</span>
-        <div>
-          <h2>Choose the game to patch</h2>
-          <p>The target determines which files and options you need.</p>
-        </div>
-      </header>
-
-      <div class="target-grid">
-        <button type="button" class="target-card selected" aria-pressed="true">
-          <span class="target-name">Nintendo 64</span>
-          <span class="status-chip supported">Supported</span>
-          <span class="target-detail">Patch MKMSZ N64 into a standalone randomized ROM.</span>
-        </button>
-        <button type="button" class="target-card disabled" disabled>
-          <span class="target-name">PlayStation</span>
-          <span class="status-chip planned">Planned</span>
-          <span class="target-detail">PlayStation ISO support is not available yet.</span>
-        </button>
-      </div>
-    </section>
-
-    <section class="panel">
-      <header class="section-heading">
-        <span class="step">2</span>
-        <div>
-          <h2>Game files</h2>
-          <p>Your game files stay in your browser. Nothing is uploaded.</p>
-        </div>
-      </header>
-
-      <div class="file-stack">
-        <div class="file-row">
-          <div class="file-copy">
-            <div class="file-label-line">
-              <label for="romFile">MKMSZ N64 target ROM</label>
-              <span class="role-chip target">Patch target</span>
+    <div class="dashboard">
+      <div class="dashboard-column">
+        <section class="panel" aria-labelledby="filesHeading">
+          <header class="panel-heading">
+            <h2 id="filesHeading">Game files</h2>
+            <span class="target-indicator">Nintendo 64</span>
+          </header>
+          <div class="panel-body files-body">
+            <div class="file-row">
+              <div class="file-caption">
+                <strong id="targetLabel">MKMSZ target ROM</strong>
+                <span id="targetFormat">USA Rev. 0 · .z64 / .v64 / .n64</span>
+              </div>
+              <label class="drop-zone" id="romDropZone" for="romFile" tabindex="0" role="button" aria-labelledby="targetLabel romFileName" aria-describedby="targetFormat romValidation">
+                <input id="romFile" type="file" accept=".z64,.v64,.n64,application/octet-stream">
+                <span class="cartridge-icon" aria-hidden="true"></span>
+                <span class="drop-zone-copy">
+                  <strong id="romFileName">Drop MKMSZ ROM here</strong>
+                  <small>or browse</small>
+                </span>
+              </label>
+              <p id="romValidation" class="file-validation" data-state="idle" aria-live="polite"></p>
             </div>
-            <p class="hint">Clean <strong>Mortal Kombat Mythologies: Sub-Zero (USA) Rev. 0</strong> in <code>.z64</code>, <code>.v64</code>, or <code>.n64</code> byte order. The format is detected from the ROM header; the filename extension is not trusted.</p>
-          </div>
-          <div class="file-control">
-            <label class="drop-zone" id="romDropZone" for="romFile" tabindex="0">
-              <input id="romFile" type="file" accept=".z64,.v64,.n64,application/octet-stream">
-              <span class="drop-zone-icon" aria-hidden="true">❄</span>
-              <span class="drop-zone-copy">
-                <strong id="romFileName">Drop MKMSZ ROM here</strong>
-                <small>or click to browse</small>
-              </span>
-            </label>
-            <p id="romValidation" class="file-validation" data-state="idle"></p>
-          </div>
-        </div>
-
-        <div class="file-row">
-          <div class="file-copy">
-            <div class="file-label-line">
-              <label for="mktN64File">MKT N64 donor ROM <span class="optional-text">(optional)</span></label>
-              <span class="role-chip donor">Optional donor</span>
+            <div class="file-row">
+              <div class="file-caption">
+                <strong id="donorLabel">MKT donor ROM <span>(optional)</span></strong>
+                <span id="donorFormat">USA Rev. 2 · .z64</span>
+              </div>
+              <label class="drop-zone" id="mktDropZone" for="mktN64File" tabindex="0" role="button" aria-labelledby="donorLabel mktFileName" aria-describedby="donorFormat mktValidation">
+                <input id="mktN64File" type="file" accept=".z64,application/octet-stream">
+                <span class="cartridge-icon" aria-hidden="true"></span>
+                <span class="drop-zone-copy">
+                  <strong id="mktFileName">Drop MKT donor here</strong>
+                  <small>or browse</small>
+                </span>
+              </label>
+              <p id="mktValidation" class="file-validation" data-state="idle" aria-live="polite"></p>
             </div>
-            <p class="hint"><strong>Mortal Kombat Trilogy (USA) Rev. 2</strong> <code>.z64</code>. Optional source for additional art, audio, and game data used by supported features; this ROM is never patched.</p>
+            <p id="donorExtrasStatus" class="donor-extras-status">Donor extras disabled</p>
+            <details class="option-help">
+              <summary>ROM requirements</summary>
+              <p>Use a clean Mortal Kombat Mythologies: Sub-Zero USA Rev. 0 ROM. Byte order is detected from its header. The optional Mortal Kombat Trilogy donor unlocks fighter swaps, Toasty and seeded Temple intro audio. PlayStation ISO support is planned.</p>
+            </details>
           </div>
-          <div class="file-control">
-            <label class="drop-zone donor-drop-zone" id="mktDropZone" for="mktN64File" tabindex="0">
-              <input id="mktN64File" type="file" accept=".z64,application/octet-stream">
-              <span class="drop-zone-icon" aria-hidden="true">◇</span>
-              <span class="drop-zone-copy">
-                <strong id="mktFileName">Drop MKT donor here</strong>
-                <small>or click to browse</small>
-              </span>
+        </section>
+
+        <section class="panel" aria-labelledby="fighterHeading">
+          <header class="panel-heading"><h2 id="fighterHeading">Fighter &amp; title</h2></header>
+          <div class="panel-body">
+            <div id="fighterField" class="fighter-field">
+              <div class="fighter-control">
+                <output id="fighterName" class="fighter-name" aria-label="Selected fighter">Sub-Zero</output>
+                <button id="swapFighterButton" class="secondary-action compact-action" type="button" disabled aria-describedby="fighterHint">Swap character</button>
+              </div>
+              <p id="fighterHint" class="hint">Validate the MKT donor ROM to import a fighter.</p>
+            </div>
+            <div class="option-row">
+              <label for="outfitMode" id="outfitLabel">Sub-Zero outfit</label>
+              <select id="outfitMode">
+                <option value="vanilla">Vanilla</option>
+                <option value="red">Red</option>
+                <option value="green">Green</option>
+                <option value="purple">Purple</option>
+                <option value="orange">Orange</option>
+                <option value="yellow">Yellow</option>
+                <option value="cyan">Cyan</option>
+                <option value="pink">Pink</option>
+                <option value="seeded" selected>Random from seed</option>
+                <option value="rgb">Custom color</option>
+              </select>
+            </div>
+            <div class="option-row" id="colorField" hidden>
+              <label for="customColor">Custom color</label>
+              <div class="color-row">
+                <input id="customColor" type="color" value="#a64dff">
+                <output id="colorValue" for="customColor">#A64DFF</output>
+              </div>
+            </div>
+            <div class="option-row">
+              <label for="editionName">Title character</label>
+              <input id="editionName" class="uppercase-input" type="text"
+                     value="SUB-ZERO" maxlength="12" autocomplete="off" spellcheck="false"
+                     aria-describedby="editionHint">
+            </div>
+            <p class="hint" id="editionHint">Appears as <code>&lt;NAME&gt; EDITION</code> in-game.</p>
+          </div>
+        </section>
+      </div>
+
+      <div class="dashboard-column">
+        <section class="panel" aria-labelledby="seedHeading">
+          <header class="panel-heading"><h2 id="seedHeading">Seed &amp; modes</h2></header>
+          <div class="panel-body">
+            <div id="seedField" class="seed-control">
+              <input id="seed" type="text" autocomplete="off" spellcheck="false"
+                     aria-label="Seed" placeholder="Leave blank for a random seed">
+              <button id="randomSeedButton" class="secondary-action compact-action" type="button">Randomize</button>
+              <button id="copySeedButton" class="secondary-action compact-action" type="button">Copy</button>
+            </div>
+            <div class="mode-options">
+              <label class="option-row setting-toggle" for="randomizerOff">
+                <span>Turn off randomizer</span>
+                <input id="randomizerOff" type="checkbox" disabled aria-describedby="randomizerOffHint">
+                <span class="toggle-state" aria-hidden="true"><span>OFF</span><span>ON</span></span>
+              </label>
+              <label class="option-row setting-toggle" for="minimap">
+                <span>Minimap</span>
+                <input id="minimap" type="checkbox" aria-describedby="minimapHint">
+                <span class="toggle-state" aria-hidden="true"><span>OFF</span><span>ON</span></span>
+              </label>
+            </div>
+            <p id="randomizerOffHint" class="hint">Swap the fighter to turn off the randomizer.</p>
+            <details class="option-help">
+              <summary>Mode help</summary>
+              <p>Turn off randomizer builds the vanilla game with your swapped fighter, outfit color, audio fix and logo skips.</p>
+              <p id="minimapHint">The minimap shows the area around your fighter under the health bars in either build mode.</p>
+            </details>
+          </div>
+        </section>
+
+        <section class="panel settings-group" id="randomizerFeaturesGroup" aria-labelledby="randomizerHeading">
+          <header class="panel-heading">
+            <h2 id="randomizerHeading">Randomizer Features</h2>
+            <span class="locked-indicator">Inactive</span>
+          </header>
+          <div class="panel-body">
+            <label class="option-row setting-toggle" for="powersAsPickups">
+              <span>Powers as pickups</span>
+              <input id="powersAsPickups" type="checkbox" checked aria-describedby="pickupsHint">
+              <span class="toggle-state" aria-hidden="true"><span>OFF</span><span>ON</span></span>
             </label>
-            <p id="mktValidation" class="file-validation" data-state="idle"></p>
+            <label class="option-row setting-toggle" for="shufflePowerProgression">
+              <span>Shuffle Power Progression</span>
+              <input id="shufflePowerProgression" type="checkbox" checked aria-describedby="shuffleHint">
+              <span class="toggle-state" aria-hidden="true"><span>OFF</span><span>ON</span></span>
+            </label>
+            <label class="option-row setting-toggle" for="enemyRandomization">
+              <span>Enemy Randomization</span>
+              <input id="enemyRandomization" type="checkbox" aria-describedby="enemiesHint">
+              <span class="toggle-state" aria-hidden="true"><span>OFF</span><span>ON</span></span>
+            </label>
+            <div class="option-row">
+              <label for="requiredPowersMode">Required powers for Fortress</label>
+              <select id="requiredPowersMode" aria-describedby="fortressHint">
+                <option value="seed" selected>Seed</option>
+                <option value="vanilla">Vanilla</option>
+                <option value="custom">Custom</option>
+              </select>
+            </div>
+            <div class="option-row" id="customRequiredPowersField" hidden>
+              <label for="customRequiredPowers">Custom required powers</label>
+              <input id="customRequiredPowers" type="number" min="0" max="9" step="1" value="8">
+            </div>
+            <div class="option-row">
+              <label for="globalCompletionMode">Seed completion rule</label>
+              <select id="globalCompletionMode" aria-describedby="completionHint">
+                <option value="all_85" selected>All 85 available</option>
+                <option value="game_beatable">Game beatable</option>
+              </select>
+            </div>
+            <details class="option-help">
+              <summary>Randomizer option help</summary>
+              <dl>
+                <div><dt>Powers as pickups</dt><dd id="pickupsHint">Replace nine shuffled Herbs with Power Upgrades. Off uses normal XP.</dd></div>
+                <div><dt>Shuffle Power Progression</dt><dd id="shuffleHint">Shuffle the nine unlock tiers. Ice Shatter still follows a freezing power.</dd></div>
+                <div><dt>Enemy Randomization</dt><dd id="enemiesHint">Randomize ordinary enemy placements. Bosses and gated encounters stay fixed.</dd></div>
+                <div><dt>Required powers for Fortress</dt><dd id="fortressHint">Set the XP gate for the final fight. Seed picks a repeatable count from 0–9.</dd></div>
+                <div><dt>Seed completion rule</dt><dd id="completionHint">All 85 available requires every shuffled check to be reachable. Game beatable requires progression credentials and the selected power requirement, with optional checks allowed to be unreachable.</dd></div>
+              </dl>
+            </details>
           </div>
-        </div>
+        </section>
       </div>
 
-      <div class="feature-note donor-benefits">
-        <strong>Why MKT?</strong>
-        <span>The optional donor is read locally and never modified. When validated, it enables donor-backed <b>Toasty visual/audio</b> and <b>seeded Temple intro audio</b>.</span>
-        <span id="donorExtrasStatus" class="donor-extras-status">Donor extras disabled</span>
+      <div class="dashboard-column">
+        <section class="panel settings-group" id="runSettingsGroup" aria-labelledby="runHeading">
+          <header class="panel-heading">
+            <h2 id="runHeading">Run Settings</h2>
+            <span class="locked-indicator">Inactive</span>
+          </header>
+          <div class="panel-body">
+            <div class="option-row">
+              <label for="difficulty">Difficulty</label>
+              <select id="difficulty">
+                <option value="very_easy">Very Easy</option>
+                <option value="easy">Easy</option>
+                <option value="medium">Medium</option>
+                <option value="hard">Hard</option>
+                <option value="very_hard" selected>Very Hard</option>
+              </select>
+            </div>
+            <div class="number-pair">
+              <div class="option-row">
+                <label for="startingLives">Lives</label>
+                <input id="startingLives" type="number" min="1" max="10" step="1" value="5">
+              </div>
+              <div class="option-row">
+                <label for="startingContinues">Continues</label>
+                <input id="startingContinues" type="number" min="0" max="5" step="1" value="3">
+              </div>
+            </div>
+            <label class="option-row setting-toggle" for="persistHp">
+              <span>Persistent HP</span>
+              <input id="persistHp" type="checkbox" checked aria-describedby="hpHint">
+              <span class="toggle-state" aria-hidden="true"><span>OFF</span><span>ON</span></span>
+            </label>
+            <p class="hint" id="hpHint">Keep current HP when re-entering a stage alive.</p>
+          </div>
+        </section>
+
+        <section class="panel settings-group controls-panel" id="gameSettingsGroup" aria-labelledby="controlsHeading">
+          <header class="panel-heading">
+            <h2 id="controlsHeading">Default Game Settings</h2>
+            <span class="locked-indicator">Inactive</span>
+          </header>
+          <div class="panel-body">
+            <label class="option-row setting-toggle" for="turnLock">
+              <span>Turn</span>
+              <input id="turnLock" type="checkbox" aria-label="Turn Lock">
+              <span class="toggle-state" aria-hidden="true"><span>Toggle</span><span>Lock</span></span>
+            </label>
+            <label class="option-row setting-toggle" for="attackModern">
+              <span>Attack</span>
+              <input id="attackModern" type="checkbox" aria-label="Attack Modern">
+              <span class="toggle-state" aria-hidden="true"><span>Classic</span><span>Modern</span></span>
+            </label>
+            <label class="option-row setting-toggle" for="specialsModern">
+              <span>Specials</span>
+              <input id="specialsModern" type="checkbox" aria-label="Specials Modern">
+              <span class="toggle-state" aria-hidden="true"><span>Classic</span><span>Modern</span></span>
+            </label>
+            <label class="option-row setting-toggle" for="jumpButton">
+              <span>Jump</span>
+              <input id="jumpButton" type="checkbox" disabled aria-label="Jump Button" aria-describedby="jumpHint">
+              <span class="toggle-state" aria-hidden="true"><span>D-pad</span><span>Button</span></span>
+            </label>
+            <label class="option-row setting-toggle" for="runAuto">
+              <span>Run</span>
+              <input id="runAuto" type="checkbox" aria-label="Run Auto">
+              <span class="toggle-state" aria-hidden="true"><span>Hold</span><span>Auto</span></span>
+            </label>
+            <p class="hint" id="jumpHint">Jump Button requires Modern Attack and Specials.</p>
+          </div>
+        </section>
+
+        <section class="panel settings-group" id="debugOptionsGroup" aria-labelledby="debugHeading">
+          <header class="panel-heading">
+            <h2 id="debugHeading">Debug options</h2>
+            <span class="locked-indicator">Inactive</span>
+          </header>
+          <div class="panel-body">
+            <label class="option-row setting-toggle" for="debugAllKeys">
+              <span>Start with all stage keys</span>
+              <input id="debugAllKeys" type="checkbox" aria-describedby="keysHint">
+              <span class="toggle-state" aria-hidden="true"><span>OFF</span><span>ON</span></span>
+            </label>
+            <label class="option-row setting-toggle" for="disableAudioFix">
+              <span>Disable vanilla audio fix</span>
+              <input id="disableAudioFix" type="checkbox" aria-describedby="audioHint">
+              <span class="toggle-state" aria-hidden="true"><span>OFF</span><span>ON</span></span>
+            </label>
+            <details class="option-help">
+              <summary>Debug option help</summary>
+              <dl>
+                <div><dt>Start with all stage keys</dt><dd id="keysHint">Add all 21 stage keys and crystals across the inventory boxes on every fresh run.</dd></div>
+                <div><dt>Disable vanilla audio fix</dt><dd id="audioHint">Use the original audio buffering, which can cause crackling or accelerated music.</dd></div>
+              </dl>
+            </details>
+          </div>
+        </section>
       </div>
-    </section>
+    </div>
 
-    <section class="panel">
-      <header class="section-heading">
-        <span class="step">3</span>
-        <div>
-          <h2>Randomizer settings</h2>
-          <p>These settings affect the patched MKMSZ N64 output.</p>
-        </div>
-      </header>
-
-      <div class="grid">
-        <div class="field fighter-field" id="fighterField">
-          <label for="swapFighterButton">Fighter</label>
-          <div class="fighter-control">
-            <output id="fighterName" class="fighter-name">Sub-Zero</output>
-            <button id="swapFighterButton" class="secondary-action compact-action" type="button" disabled>Swap character</button>
+    <section class="panel build-panel" aria-labelledby="buildHeading">
+      <div class="build-bar">
+        <div id="buildSummary" class="build-summary" aria-live="polite">
+          <div class="build-summary-heading">
+            <h2 id="buildHeading">Build summary</h2>
+            <span id="buildSummarySeed">Seed: random on patch</span>
           </div>
-          <p id="fighterHint" class="hint">Validate the MKT donor ROM to import a fighter from Mortal Kombat Trilogy.</p>
+          <p id="buildSummaryText"></p>
+          <p id="buildSummaryRun" class="build-summary-secondary"></p>
         </div>
-
-        <div class="field">
-          <label for="outfitMode" id="outfitLabel">Sub-Zero outfit</label>
-          <select id="outfitMode">
-            <option value="vanilla">Vanilla</option>
-            <option value="red">Red</option>
-            <option value="green">Green</option>
-            <option value="purple">Purple</option>
-            <option value="orange">Orange</option>
-            <option value="yellow">Yellow</option>
-            <option value="cyan">Cyan</option>
-            <option value="pink">Pink</option>
-            <option value="seeded" selected>Random from seed</option>
-            <option value="rgb">Custom color</option>
-          </select>
-        </div>
-
-        <div class="field">
-          <label for="editionName">Title character</label>
-          <input id="editionName" class="uppercase-input" type="text"
-                 value="SUB-ZERO" maxlength="12" autocomplete="off" spellcheck="false">
-          <p class="hint">Shown as <code>&lt;NAME&gt; EDITION</code> on the title screen.</p>
-        </div>
-
-        <div class="field" id="seedField">
-          <label for="seed">Seed</label>
-          <div class="seed-control">
-            <input id="seed" type="text" autocomplete="off" spellcheck="false"
-                   placeholder="Leave blank for a random seed">
-            <button id="randomSeedButton" class="secondary-action compact-action" type="button">Randomize</button>
-            <button id="copySeedButton" class="secondary-action compact-action" type="button">Copy</button>
-          </div>
-        </div>
-
-        <div class="field color-field" id="colorField" hidden>
-          <label for="customColor">Custom color</label>
-          <div class="color-row">
-            <input id="customColor" type="color" value="#a64dff">
-            <output id="colorValue" for="customColor">#A64DFF</output>
-          </div>
+        <div class="build-action">
+          <button id="patchButton" class="primary-action" type="button" disabled>Patch MKMSZ N64</button>
+          <span>Output · .z64</span>
         </div>
       </div>
-
-      <div class="toggle-grid randomizer-off-row">
-        <label class="setting-toggle" for="randomizerOff">
-          <span>
-            <strong>Turn off randomizer</strong>
-            <small id="randomizerOffHint">Swap the character first. Builds a vanilla game with the swapped character and their colour, plus the audio fix and logo skips; the settings below are not used.</small>
-          </span>
-          <input id="randomizerOff" type="checkbox" disabled>
-          <span class="toggle-switch" aria-hidden="true"></span>
-        </label>
-        <label class="setting-toggle" for="minimap">
-          <span>
-            <strong>Minimap</strong>
-            <small>A small map of the stage around your fighter, top right under the health bars. Works with the randomizer on or off.</small>
-          </span>
-          <input id="minimap" type="checkbox">
-          <span class="toggle-switch" aria-hidden="true"></span>
-        </label>
-      </div>
-
-      <details class="settings-group" id="randomizerFeaturesGroup" open>
-        <summary>
-          <span>
-            <strong>Randomizer Features</strong>
-            <small id="randomizerFeaturesSummary">Powers: pickups + shuffled · Enemies: random · Fortress: seed</small>
-          </span>
-        </summary>
-        <div class="settings-group-body">
-        <div class="settings-defaults-copy">
-          <p>Choose power rewards, order, and the final Fortress requirement for this build.</p>
-        </div>
-        <div class="toggle-grid">
-          <label class="setting-toggle" for="powersAsPickups">
-            <span>
-              <strong>Powers as pickups</strong>
-              <small>Replace nine generated Herbs with Power Upgrades. Off: earn powers through normal XP.</small>
-            </span>
-            <input id="powersAsPickups" type="checkbox" checked>
-            <span class="toggle-switch" aria-hidden="true"></span>
-          </label>
-          <label class="setting-toggle" for="shufflePowerProgression">
-            <span>
-              <strong>Shuffle Power Progression</strong>
-              <small>Randomize the nine Power Up unlock tiers. Ice Shatter is kept after at least one freezing power.</small>
-            </span>
-            <input id="shufflePowerProgression" type="checkbox" checked>
-            <span class="toggle-switch" aria-hidden="true"></span>
-          </label>
-          <label class="setting-toggle" for="enemyRandomization">
-            <span>
-              <strong>Enemy Randomization</strong>
-              <small>Randomize ordinary enemy placements using deterministic, resource-safe profiles. Bosses and gated special encounters stay fixed.</small>
-            </span>
-            <input id="enemyRandomization" type="checkbox">
-            <span class="toggle-switch" aria-hidden="true"></span>
-          </label>
-        </div>
-        <div class="grid requirement-grid">
-          <div class="field">
-            <label for="requiredPowersMode">Required powers for Fortress</label>
-            <select id="requiredPowersMode">
-              <option value="seed" selected>Seed</option>
-              <option value="vanilla">Vanilla</option>
-              <option value="custom">Custom</option>
-            </select>
-            <p class="hint">Controls the XP gate before the final Fortress fight in either progression mode. Seed chooses a repeatable count for this seed.</p>
-          </div>
-          <div class="field">
-            <label for="globalCompletionMode">Seed completion rule</label>
-            <select id="globalCompletionMode">
-              <option value="all_85" selected>All 85 available</option>
-              <option value="game_beatable">Game beatable</option>
-            </select>
-            <p class="hint">All 85 available requires every shuffled check to become reachable. Game beatable requires all progression credentials and the selected power requirement, while optional checks may remain unreachable.</p>
-          </div>
-          <div class="field" id="customRequiredPowersField" hidden>
-            <label for="customRequiredPowers">Custom required powers</label>
-            <input id="customRequiredPowers" type="number" min="0" max="9" step="1" value="8">
-          </div>
-        </div>
-        </div>
-      </details>
-
-      <details class="settings-group" id="runSettingsGroup">
-        <summary>
-          <span>
-            <strong>Run Settings</strong>
-            <small id="runSettingsSummary">Very Hard · 5 Lives · 3 Continues · Persistent HP</small>
-          </span>
-        </summary>
-        <div class="settings-group-body">
-        <div class="settings-defaults-copy">
-          <p>Choose the starting resources and difficulty for each new run.</p>
-        </div>
-        <div class="grid requirement-grid">
-          <div class="field">
-            <label for="difficulty">Difficulty</label>
-            <select id="difficulty">
-              <option value="very_easy">Very Easy</option>
-              <option value="easy">Easy</option>
-              <option value="medium">Medium</option>
-              <option value="hard">Hard</option>
-              <option value="very_hard" selected>Very Hard</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="startingLives">Lives</label>
-            <input id="startingLives" type="number" min="1" max="10" step="1" value="5">
-            <p class="hint">Total starting lives. Maximum 10.</p>
-          </div>
-          <div class="field">
-            <label for="startingContinues">Continues</label>
-            <input id="startingContinues" type="number" min="0" max="5" step="1" value="3">
-            <p class="hint">Starting continues. Maximum 5.</p>
-          </div>
-          <label class="setting-toggle" for="persistHp">
-            <span>
-              <strong>Persistent HP</strong>
-              <small>Keep current HP when leaving and re-entering stages. Off: re-enter at full HP.</small>
-            </span>
-            <input id="persistHp" type="checkbox" checked>
-            <span class="toggle-switch" aria-hidden="true"></span>
-          </label>
-        </div>
-        </div>
-      </details>
-
-      <details class="settings-group" id="gameSettingsGroup">
-        <summary>
-          <span>
-            <strong>Default Game Settings</strong>
-            <small id="gameSettingsSummary">TURN: TOGGLE · ATTACK: CLASSIC · SPECIALS: CLASSIC · JUMP: DPAD · RUN: HOLD</small>
-          </span>
-        </summary>
-        <div class="settings-group-body">
-        <div class="settings-defaults-copy">
-          <p>Choose how the generated ROM starts. You can still change these later from the in-game GAME SETTINGS menu.</p>
-        </div>
-        <div class="toggle-grid">
-          <label class="setting-toggle" for="turnLock">
-            <span>
-              <strong>Turn Lock</strong>
-              <small>Start with TURN set to LOCK.</small>
-            </span>
-            <input id="turnLock" type="checkbox">
-            <span class="toggle-switch" aria-hidden="true"></span>
-          </label>
-          <label class="setting-toggle" for="attackModern">
-            <span>
-              <strong>Attack Modern</strong>
-              <small>Start with ATTACK set to MODERN.</small>
-            </span>
-            <input id="attackModern" type="checkbox">
-            <span class="toggle-switch" aria-hidden="true"></span>
-          </label>
-          <label class="setting-toggle" for="specialsModern">
-            <span>
-              <strong>Specials Modern</strong>
-              <small>Start with SPECIALS set to MODERN.</small>
-            </span>
-            <input id="specialsModern" type="checkbox">
-            <span class="toggle-switch" aria-hidden="true"></span>
-          </label>
-          <label class="setting-toggle" for="jumpButton">
-            <span>
-              <strong>Jump Button</strong>
-              <small>Start with JUMP set to BUTTON. Requires both Modern modes.</small>
-            </span>
-            <input id="jumpButton" type="checkbox">
-            <span class="toggle-switch" aria-hidden="true"></span>
-          </label>
-          <label class="setting-toggle" for="runAuto">
-            <span>
-              <strong>Run Auto</strong>
-              <small>Start with RUN set to AUTO.</small>
-            </span>
-            <input id="runAuto" type="checkbox">
-            <span class="toggle-switch" aria-hidden="true"></span>
-          </label>
-        </div>
-        </div>
-      </details>
-      <details class="settings-group" id="debugOptionsGroup">
-        <summary>
-          <span>
-            <strong>Debug options</strong>
-            <small id="debugOptionsSummary">Off</small>
-          </span>
-        </summary>
-        <div class="settings-group-body">
-          <label class="setting-toggle" for="debugAllKeys">
-            <span>
-              <strong>Start with all stage keys</strong>
-              <small>Debug: add all 21 stage keys and crystals across the inventory boxes, alongside the normal starting supplies. Applies to every fresh run.</small>
-            </span>
-            <input id="debugAllKeys" type="checkbox">
-            <span class="toggle-switch" aria-hidden="true"></span>
-          </label>
-          <label class="setting-toggle" for="disableAudioFix">
-            <span>
-              <strong>Disable vanilla audio fix</strong>
-              <small>Debug: keep the original game's audio buffering. The original can make music suddenly run fast or crackle (a bug in the unmodified game). Leave off unless comparing behavior.</small>
-            </span>
-            <input id="disableAudioFix" type="checkbox">
-            <span class="toggle-switch" aria-hidden="true"></span>
-          </label>
-        </div>
-      </details>
-    </section>
-
-    <section class="panel build-panel">
-      <header class="section-heading">
-        <span class="step">4</span>
-        <div>
-          <h2>Build randomized ROM</h2>
-          <p>Target: Nintendo 64 · Output: new <code>.z64</code></p>
-        </div>
-      </header>
-
-      <div id="buildSummary" class="build-summary" aria-live="polite">
-        <div class="build-summary-heading">
-          <strong>Build summary</strong>
-          <span id="buildSummarySeed">Seed: random on patch</span>
-        </div>
-        <p id="buildSummaryText"></p>
-        <p id="buildSummaryRun" class="build-summary-secondary"></p>
-      </div>
-
-      <button id="patchButton" class="primary-action" type="button" disabled>Patch MKMSZ N64</button>
 
       <div id="buildProgress" class="build-progress" role="status" aria-live="polite" hidden>
         <div class="progress-track" aria-hidden="true">

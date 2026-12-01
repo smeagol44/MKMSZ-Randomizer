@@ -18,17 +18,17 @@ Current supported web target:
 
 - **Nintendo 64** — clean MKMSZ USA Rev. 0 is the patch target. Standard `.z64` (big-endian), `.v64` (byte-swapped), and `.n64` (little-endian 32-bit-word) serializations are accepted. Detection uses the first four ROM bytes rather than the filename extension; input is normalized to canonical big-endian `.z64` before the existing clean-ROM SHA-256 and patch guards run. Generated output remains canonical `.z64`.
 - **MKT N64 donor** — Mortal Kombat Trilogy (USA) Rev. 2 big-endian `.z64` is optional. When supplied, it is read locally as a donor source for supported donor-backed features; the donor itself is never patched.
-- **PlayStation** — shown only as a planned target. There is no PS1 file picker until a PS1 patch pipeline exists; future labels use **ISO**, not ROM.
+- **PlayStation** — listed as planned in ROM requirements. There is no PS1 file picker until a PS1 patch pipeline exists; future labels use **ISO**, not ROM.
 
 The default web workflow requires only the MKMSZ N64 target. The MKT N64 donor is presented as an optional second file and should remain optional unless a future user-selected feature explicitly requires it. Additional donors should appear only when an enabled feature genuinely needs them.
 
 - Clean USA Rev. 0 big-endian `.z64` target only.
 - A new output is produced; the CLI refuses in-place patching and existing-output overwrite.
 - Browser target/donor validation begins immediately on file selection and displays the validated SHA-256 before patching can start. Both file controls support click/browse and drag/drop presentation; validated MKT donors explicitly show that donor-backed Toasty visual/audio and seeded Temple intro audio are enabled.
-- The browser settings surface uses collapsible Randomizer Features, Run Settings, Default Game Settings, and final Debug options groups with live summaries. The Game Settings summary uses the native label `TURN: TOGGLE` whenever Turn Lock is disabled.
+- The browser shows Game files, Fighter & title, Seed & modes, Randomizer Features, Run Settings, Default Game Settings, and Debug options in a three-column desktop layout. All settings groups are visible by default, with optional disclosures for explanations and conditional inputs for custom outfit color and Fortress power counts. On narrow screens the panels stack. Default Game Settings show the currently selected native control values, including `TOGGLE` for Turn when Turn Lock is disabled.
 - A live Build Summary reflects seed, outfit, randomizer features, run settings, and initial GAME SETTINGS before patching; the seed field also exposes Randomize and Copy actions.
 - During a browser build, an indeterminate progress bar stays animated on the main thread while an 80-message MKMSZR/Mortal Kombat/gaming flavor deck is shuffled and consumed without repeats; messages advance every 3.6 seconds, and only after all 80 are used is the deck reshuffled. These messages are presentation only; failures still surface the actual Python/worker diagnostic text and stack trace.
-- Successful builds present a dedicated completion card with seed copy, primary ROM-save action, return-to-settings action, and collapsible technical SHA/CRC details. The current visual language remains the restrained dark UI with subtle ice accents and full-card highlighting for enabled toggles.
+- Successful builds present a dedicated completion card with seed copy, primary ROM-save action, return-to-settings action, and collapsible technical SHA/CRC details. The blue and cyan layout uses compact rows and visible on/off labels.
 - Seed is trimmed; absent seed becomes a random 64-bit hex value.
 - CLI output reports applied modules, notes, CRC1/CRC2, and SHA-256. The browser completion panel intentionally stays product-facing and reports only target, seed, SHA-256, and CRC1/CRC2 rather than enumerating internal patch modules or discovery-oriented features.
 - Pickup layout, progression-reward selection, optional power-order shuffle, boot phrase, and seeded palette use independent deterministic domains.

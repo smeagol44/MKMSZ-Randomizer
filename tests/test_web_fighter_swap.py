@@ -32,14 +32,14 @@ def test_fighter_swap_is_wired() -> None:
 
 
 def test_randomizer_off_is_wired() -> None:
-    """"Turn off randomizer" (owner, 2026-11-27): below the fighter, title and seed, before the
-    feature groups; enabled only with a swapped character; it locks every group below and reaches
+    """"Turn off randomizer" (owner, 2026-11-27): after the seed and before the feature groups. It is
+    enabled only with a swapped character, locks those groups, and reaches
     RandomizerConfig(randomizer=False)."""
 
     html = Path("web/index.html").read_text(encoding="utf-8")
     app = Path("web/app.js").read_text(encoding="utf-8")
     worker = Path("web/patch-worker.js").read_text(encoding="utf-8")
-    assert '<input id="randomizerOff" type="checkbox" disabled>' in html
+    assert '<input id="randomizerOff" type="checkbox" disabled aria-describedby=' in html
     assert html.index('id="seedField"') < html.index('id="randomizerOff"') < html.index('id="randomizerFeaturesGroup"')
     assert "randomizerOff.disabled = !imported || isBuilding;" in app
     for group in ("#randomizerFeaturesGroup", "#runSettingsGroup", "#gameSettingsGroup", "#debugOptionsGroup"):
