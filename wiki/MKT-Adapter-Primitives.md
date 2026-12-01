@@ -881,7 +881,7 @@ Player states with no MKT counterpart are built from that already-mapped set, so
 
 | Host state | Built from |
 |---|---|
-| Slide / Super Slide (secondary 2) | duck frame 1, duck-turn frame 1, duck-low-kick frame 3 |
+| Slide / Super Slide (secondary 2) | duck frame 1, duck-turn frame 1, then the duck low kick's extended pose: the last frame of its first phase, before the frames back to the crouch (owner, 2026-12-01; until then frame 3, which is that pose only for a three-frame kick: Rayden's extends in four, Sektor's and Cyber Smoke's in three, so only Rayden changes; Reptile has his own slide) |
 | Death (primary `0x2A`) | the knockdown's fall-back and landing phases, lying frame held |
 | Falling to death (secondary 8) | the last fall-back frame, held |
 | Pit fall, pose on the ground (host code, not a slot) | the knockdown's lying frame: the host enters the knockdown at fixed offsets, which each imported build points at the same role in its own script (below) |

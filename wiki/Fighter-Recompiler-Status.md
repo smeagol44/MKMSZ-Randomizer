@@ -16,6 +16,10 @@
 | `MKMSZR_reptile-invisibility_common_proof_v01.z64` | `163ed6ce1cfd7e5ab8aac3a93640e8c117dda611e9820946e411d1ccf781f48e` | Reptile specials proof harness (builder `MKMSZR_build_reptile-specials_proof_v25.py` on the current code: debug stage select, max EXP). Invisibility U,D + HK: cast, wait (no recharge), recast to cancel (no Ice paid). | **Runtime-confirmed bounded** (owner) |
 | `MKMSZR_mana-recharge_cyber-smoke_full-seed_build_v01.z64` | `075e89af339e1e4d13bef5a807ee4b2b4b4905edfe20e89eab5894e0f215683c` | Product Cyber Smoke, seed `MANA-131`, Mana v02. Invisibility (hold Block, Up, Up, Run) needs his fourth power. | **Accepted** (owner: "they work as expected") |
 
+## Slide pose: the low kick's extended frame (2026-12-01)
+
+**Owner rule; Implementation/CI-confirmed (no ROM requested).** The imported fighters' Slide and Super Slide pose is the last frame of the duck low kick's first phase (the extended kick), not its third frame: Rayden's kick extends in four frames, so his slide showed a frame before full extension. `common_moves.slide_frames`; Rayden's slide now uses his fourth kick frame. Sektor and Cyber Smoke are byte-identical (their kicks extend in three frames); Reptile keeps his own slide. Table: [MKT adapter primitives](MKT-Adapter-Primitives).
+
 ## Cyber Smoke: every Block press stopped the game once Air Grab's tier was reached (2026-12-01)
 
 **Runtime-observed by the owner; cause Static-confirmed from the owner's save states; fix Runtime-confirmed bounded (owner, 2026-12-01: "Works perfectly", with the test ROM below; routes not itemized).** The owner's web build (`MKMSZ-mkmszr-4C236694E169321C.z64`, SHA-256 `ce43e13e77baebcf31de0605c0f74dcf9d3b9663388a5737cbf86817f7b8af1b`: Cyber Smoke, randomizer on, Powers as pickups off, minimap, "Start with all powers unlocked") froze on every Block press and every Air Grab attempt. The ROM is byte-identical to a fresh build of the same settings.

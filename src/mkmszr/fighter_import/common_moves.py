@@ -8,7 +8,10 @@ imported MKT fighter (user design, 2026-11-10):
 
 * **Slide / Super Slide** (host secondary 2, shared with secondary 1; played by Slide
   ``0x80059FF0`` and Super Slide ``0x8005A5C0`` through ``0x8002FE54(1, 2)``): duck frame 1,
-  duck-turn frame 1, duck-low-kick frame 3. Only ninjas have a slide in MKT.
+  duck-turn frame 1, then the duck low kick's extended pose: the last frame of its first phase,
+  before the frames that return to the crouch (owner, 2026-12-01; it was the third frame, which
+  is that pose only when the kick extends in three frames: Rayden's takes four). Only ninjas
+  have a slide in MKT.
 * **Death** (host primary ``0x2A``; the main player death branch ``0x80029034`` selects it
   when health reaches zero, then state ``0x502``): the knockdown sequence of host primary
   ``0x1E`` (its fall-back and landing phases), in order, the last (lying) frame held for the
@@ -56,7 +59,7 @@ DUCK, DUCK_TURN, DUCK_LOW_KICK, KNOCKDOWN, DEATH = (
 )
 SLIDE = (1, 0x02)
 LONG_FALL = (1, 0x08)
-SLIDE_FRAMES = ((DUCK, 0), (DUCK_TURN, 0), (DUCK_LOW_KICK, 2))  # (slot, frame index)
+SLIDE_FRAMES = ((DUCK, 0), (DUCK_TURN, 0))  # (slot, frame index), then the kick's extended pose
 LOW_PUNCH, PICKUP = (0, 0x0F), (1, 0x03)
 FLIPPED, STUMBLE, FORWARD_FLIP, BACK_FLIP, LYING = (0, 0x2E), (0, 0x20), (0, 0x1A), (0, 0x1B), (1, 0x09)
 MKT_FLIPPED = 0x47  # MKT table-0 slot whose first phase is the fighter's flip poses
@@ -328,6 +331,13 @@ def knockdown_entries(data: bytes | bytearray, stock: bytes | bytearray,
     return out
 
 
+def slide_frames(data: bytes | bytearray) -> list[int]:
+    """The slide's three frames: duck, duck turn, and the duck low kick's extended pose (the
+    last frame of its first phase)."""
+
+    return [frames(data, slot)[k] for slot, k in SLIDE_FRAMES] + phase_frames(data, DUCK_LOW_KICK, 1)[-1:]
+
+
 def _write(out: bytearray, positions: list[int], values: list[int]) -> None:
     if not values:
         raise ValueError("no source frames")
@@ -345,9 +355,9 @@ def apply(data: bytes | bytearray, long_fall: bool = True, *,
     out = bytearray(data)
     if slide:  # False: the fighter's own slide is already in place (body.secondary_slots)
         positions = frame_positions(out, SLIDE)
-        if len(positions) != len(SLIDE_FRAMES):
-            raise ValueError(f"host slide script has {len(positions)} frames, expected {len(SLIDE_FRAMES)}")
-        _write(out, positions, [frames(data, slot)[k] for slot, k in SLIDE_FRAMES])
+        if len(positions) != len(SLIDE_FRAMES) + 1:
+            raise ValueError(f"host slide script has {len(positions)} frames, expected {len(SLIDE_FRAMES) + 1}")
+        _write(out, positions, slide_frames(data))
     _write(out, frame_positions(out, DEATH), phase_frames(data, KNOCKDOWN, 2))
     if long_fall:  # False reproduces Sektor builder v59
         _write(out, frame_positions(out, LONG_FALL), phase_frames(data, KNOCKDOWN, 1)[-1:])
