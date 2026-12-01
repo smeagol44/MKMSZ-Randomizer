@@ -113,6 +113,21 @@ code { color: var(--bright); font-family: var(--mono); }
   background: linear-gradient(141deg, #428cc0 57%, #b1f6ff 58%, #2a638e 71%);
   clip-path: polygon(61% 100%, 97% 43%, 88% 100%);
 }
+@media (prefers-reduced-motion: no-preference) {
+  .hero-ice span::after {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 42%;
+    background: linear-gradient(122deg,
+      transparent 20%, #76dcff14 39%, #c2faff59 57%, #76dcff1a 68%, transparent 84%);
+    animation: ice-sheen 9s linear infinite;
+    content: "";
+  }
+}
+@keyframes ice-sheen {
+  0% { transform: translateX(-100%); }
+  62%, 100% { transform: translateX(245%); }
+}
 .runtime-status {
   display: flex;
   align-items: center;
