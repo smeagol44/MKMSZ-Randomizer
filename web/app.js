@@ -11,7 +11,6 @@ const donorExtrasStatus = document.querySelector("#donorExtrasStatus");
 const outfitMode = document.querySelector("#outfitMode");
 const editionName = document.querySelector("#editionName");
 const seed = document.querySelector("#seed");
-const seedField = document.querySelector("#seedField");
 const randomSeedButton = document.querySelector("#randomSeedButton");
 const copySeedButton = document.querySelector("#copySeedButton");
 const colorField = document.querySelector("#colorField");
@@ -35,15 +34,12 @@ const startingContinues = document.querySelector("#startingContinues");
 const persistHp = document.querySelector("#persistHp");
 const debugAllKeys = document.querySelector("#debugAllKeys");
 const disableAudioFix = document.querySelector("#disableAudioFix");
-const debugOptionsSummary = document.querySelector("#debugOptionsSummary");
 const randomizerOff = document.querySelector("#randomizerOff");
+const randomizerOffHint = document.querySelector("#randomizerOffHint");
 const minimap = document.querySelector("#minimap");
 // "Turn off randomizer": these groups are locked while it is on (a vanilla game + the fighter).
 const RANDOMIZER_GROUPS = ["#randomizerFeaturesGroup", "#runSettingsGroup", "#gameSettingsGroup",
   "#debugOptionsGroup"].map((selector) => document.querySelector(selector));
-const randomizerFeaturesSummary = document.querySelector("#randomizerFeaturesSummary");
-const runSettingsSummary = document.querySelector("#runSettingsSummary");
-const gameSettingsSummary = document.querySelector("#gameSettingsSummary");
 const buildSummarySeed = document.querySelector("#buildSummarySeed");
 const buildSummaryText = document.querySelector("#buildSummaryText");
 const buildSummaryRun = document.querySelector("#buildSummaryRun");
@@ -75,7 +71,7 @@ const OUTFIT_FIGHTERS = ["sub-zero", "sektor", "reptile", "rayden"];
 // their own name (still editable either way).
 const FIGHTER_TITLES = { "sub-zero": "SUB-ZERO", sektor: "SEKTOR", reptile: "REPTILE", rayden: "RAYDEN", "cyber-smoke": "SMOKE" };
 const FIGHTER_HINT_DEFAULT =
-  "Validate the MKT donor ROM to import a fighter from Mortal Kombat Trilogy.";
+  "Validate the MKT donor ROM to import a fighter.";
 
 const SILLY_MESSAGES = [
   "Cooling down...",
@@ -189,7 +185,6 @@ function setFileValidation(element, state, message) {
 
 function updateModeUi() {
   colorField.hidden = outfitMode.value !== "rgb";
-  seedField.style.opacity = "1";
   updateSummaries();
 }
 
@@ -210,6 +205,9 @@ function updateRandomizerOffUi() {
   if (!imported) randomizerOff.checked = false;
   randomizerOff.disabled = !imported || isBuilding;
   const off = randomizerOff.checked;
+  randomizerOffHint.textContent = imported
+    ? "Build the vanilla game with your swapped fighter."
+    : "Swap the fighter to turn off the randomizer.";
   const lock = (control) => {
     if (off && !control.dataset.randomizerOff) {
       control.dataset.randomizerOff = control.disabled ? "was-disabled" : "locked";
@@ -281,25 +279,7 @@ function fortressSummary() {
 }
 
 function updateSummaries() {
-  debugOptionsSummary.textContent = [
-    debugAllKeys.checked ? "All stage keys" : "",
-    disableAudioFix.checked ? "Audio fix off" : ""
-  ].filter(Boolean).join(" · ") || "Off";
-  randomizerFeaturesSummary.textContent = [
-    "Powers: " + (powersAsPickups.checked ? "pickups" : "XP"),
-    shufflePowerProgression.checked ? "shuffled" : "vanilla order",
-    "Enemies: " + (enemyRandomization.checked ? "random" : "vanilla"),
-    "Fortress: " + fortressSummary()
-  ].join(" · ");
-
-  runSettingsSummary.textContent = [
-    selectedText(difficulty),
-    startingLives.value + " Lives",
-    startingContinues.value + " Continues",
-    persistHp.checked ? "Persistent HP" : "Full HP on re-entry"
-  ].join(" · ");
-
-  gameSettingsSummary.textContent = [
+  const gameSettings = [
     "TURN: " + (turnLock.checked ? "LOCK" : "TOGGLE"),
     "ATTACK: " + (attackModern.checked ? "MODERN" : "CLASSIC"),
     "SPECIALS: " + (specialsModern.checked ? "MODERN" : "CLASSIC"),
@@ -311,28 +291,30 @@ function updateSummaries() {
   buildSummarySeed.textContent = seedValue
     ? "Seed: " + seedValue
     : "Seed: random on patch";
-  buildSummaryText.textContent = [
+  const fighterAndOutfit = [
     "Fighter: " + FIGHTER_LABELS[selectedFighter],
-    "Outfit: " + formatMode(outfitMode.value),
-    "Powers: " + (powersAsPickups.checked ? "pickups" : "XP") +
-      (shufflePowerProgression.checked ? " + shuffled" : ""),
-    "Enemies: " + (enemyRandomization.checked ? "random" : "vanilla"),
-    "Fortress: " + fortressSummary(),
-    "Completion: " + selectedText(globalCompletionMode),
-    debugAllKeys.checked ? "DEBUG: all stage keys" : "",
-    disableAudioFix.checked ? "DEBUG: audio fix off" : ""
-  ].filter(Boolean).join(" · ");
-
-  buildSummaryRun.textContent = [
-    "Run: " + selectedText(difficulty) + " / " + startingLives.value +
-      " lives / " + startingContinues.value + " continues / " +
-      (persistHp.checked ? "persistent HP" : "full HP re-entry"),
-    gameSettingsSummary.textContent
-  ].join(" · ");
+    "Outfit: " + formatMode(outfitMode.value)
+  ];
   if (randomizerOff.checked) {
-    for (const summary of [randomizerFeaturesSummary, runSettingsSummary, gameSettingsSummary,
-      debugOptionsSummary]) summary.textContent = "Not used: randomizer off";
+    buildSummaryText.textContent = fighterAndOutfit.join(" · ");
     buildSummaryRun.textContent = "Randomizer off: vanilla game with the swapped character";
+  } else {
+    buildSummaryText.textContent = [
+      ...fighterAndOutfit,
+      "Powers: " + (powersAsPickups.checked ? "pickups" : "XP") +
+        (shufflePowerProgression.checked ? " + shuffled" : ""),
+      "Enemies: " + (enemyRandomization.checked ? "random" : "vanilla"),
+      "Fortress: " + fortressSummary(),
+      "Completion: " + selectedText(globalCompletionMode),
+      debugAllKeys.checked ? "DEBUG: all stage keys" : "",
+      disableAudioFix.checked ? "DEBUG: audio fix off" : ""
+    ].filter(Boolean).join(" · ");
+    buildSummaryRun.textContent = [
+      "Run: " + selectedText(difficulty) + " / " + startingLives.value +
+        " lives / " + startingContinues.value + " continues / " +
+        (persistHp.checked ? "persistent HP" : "full HP re-entry"),
+      gameSettings
+    ].join(" · ");
   }
   if (minimap.checked) buildSummaryRun.textContent += " · Minimap";
 }
@@ -587,7 +569,7 @@ function setFighter(fighter) {
   selectedFighter = FIGHTER_LABELS[fighter] ? fighter : "sub-zero";
   const imported = selectedFighter !== "sub-zero";
   fighterName.textContent = FIGHTER_LABELS[selectedFighter] +
-    (imported ? " (imported from MKT)" : "");
+    (imported ? " (MKT)" : "");
   outfitLabel.textContent = FIGHTER_LABELS[selectedFighter] + " outfit";
   const outfitLocked = !OUTFIT_FIGHTERS.includes(selectedFighter);
   if (outfitLocked && outfitBeforeLock === null) {
@@ -983,7 +965,9 @@ randomSeedButton.addEventListener("click", () => {
 copySeedButton.addEventListener("click", () => copyText(seed.value.trim(), copySeedButton));
 copyResultSeedButton.addEventListener("click", () => copyText(resultSeed.textContent, copyResultSeedButton));
 changeSettingsButton.addEventListener("click", () => {
-  document.querySelector("#outfitMode").scrollIntoView({ behavior: "smooth", block: "center" });
+  const setting = outfitMode.disabled ? minimap : outfitMode;
+  setting.focus({ preventScroll: true });
+  setting.closest(".panel").scrollIntoView({ block: "nearest" });
 });
 outfitMode.addEventListener("change", updateModeUi);
 attackModern.addEventListener("change", updateGameSettingsUi);

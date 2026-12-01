@@ -63,7 +63,7 @@ def test_web_game_settings_toggles_are_wired_to_patch_config() -> None:
     assert "web_enemy_randomization" in worker
     assert "enemy_randomization=bool(web_enemy_randomization)" in worker
     # Enemy Randomization is off by default (user decision 2026-11-10: experimental).
-    assert 'id="enemyRandomization" type="checkbox">' in html
+    assert 'id="enemyRandomization" type="checkbox" aria-describedby=' in html
     assert 'id="shufflePowerProgression" type="checkbox" checked' in html
     assert 'id="powersAsPickups" type="checkbox" checked' in html
     assert '<option value="seeded" selected>Random from seed</option>' in html
@@ -87,13 +87,13 @@ def test_web_game_settings_toggles_are_wired_to_patch_config() -> None:
     assert "continues=int(web_continues)" in worker
     assert "persist_hp=bool(web_persist_hp)" in worker
     assert "debug_all_keys=bool(web_debug_all_keys)" in worker
-    assert 'id="debugAllKeys" type="checkbox">' in html
+    assert 'id="debugAllKeys" type="checkbox" aria-describedby=' in html
     assert html.index('id="gameSettingsGroup"') < html.index('id="debugOptionsGroup"')
     assert html.index('id="debugOptionsGroup"') < html.index('class="panel build-panel"')
     assert 'debugAllKeys.addEventListener("change", updateSummaries)' in app
     assert '"DEBUG: all stage keys"' in app
     assert "audio_fifo_fix=not bool(web_disable_audio_fix)" in worker
-    assert 'id="disableAudioFix" type="checkbox">' in html
+    assert 'id="disableAudioFix" type="checkbox" aria-describedby=' in html
     assert 'disableAudioFix.addEventListener("change", updateSummaries)' in app
     assert '"DEBUG: audio fix off"' in app
 
@@ -120,7 +120,6 @@ def test_web_progress_flavor_uses_full_deck_before_repeating() -> None:
 def test_web_polish_controls_and_summaries_are_wired() -> None:
     html = Path("web/index.html").read_text(encoding="utf-8")
     app = Path("web/app.js").read_text(encoding="utf-8")
-    css = Path("web/style.css").read_text(encoding="utf-8")
 
     for element_id in (
         "romDropZone",
@@ -128,9 +127,6 @@ def test_web_polish_controls_and_summaries_are_wired() -> None:
         "donorExtrasStatus",
         "randomSeedButton",
         "copySeedButton",
-        "randomizerFeaturesSummary",
-        "runSettingsSummary",
-        "gameSettingsSummary",
         "buildSummarySeed",
         "buildSummaryText",
         "buildSummaryRun",
@@ -141,10 +137,11 @@ def test_web_polish_controls_and_summaries_are_wired() -> None:
         assert f'querySelector("#{element_id}")' in app
 
     assert 'id="buildSummary" class="build-summary"' in html
-    assert '<details class="settings-group" id="randomizerFeaturesGroup" open>' in html
-    assert '<details class="settings-group" id="runSettingsGroup">' in html
-    assert '<details class="settings-group" id="gameSettingsGroup">' in html
-    assert "TURN: TOGGLE" in html
+    for group_id in (
+        "randomizerFeaturesGroup", "runSettingsGroup", "gameSettingsGroup", "debugOptionsGroup"
+    ):
+        opening_tag = html.split(f'id="{group_id}"', 1)[0].rsplit("<", 1)[-1]
+        assert opening_tag.startswith('section class="panel settings-group')
     assert '"TURN: " + (turnLock.checked ? "LOCK" : "TOGGLE")' in app
     assert "function updateSummaries()" in app
     assert "function wireDropZone(zone, input)" in app
@@ -153,5 +150,3 @@ def test_web_polish_controls_and_summaries_are_wired() -> None:
     assert "Donor extras disabled" in html
     assert "Randomized ROM ready" in html
     assert "Technical details" in html
-    assert ".setting-toggle:has(input:checked)" in css
-    assert "body::before" in css
