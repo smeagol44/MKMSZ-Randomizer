@@ -62,7 +62,7 @@
 | 37 | Rocket, tracker and throw sounds | L | |
 | 38 | Strike selector `0x13` repoint, reaction `0x23` repoint | L | |
 | 39 | v48 relocation link passes, stock references, jal sites, fixed loader | G | |
-| 40 | `common_moves.apply`, companion frame (`attachment`) | G | |
+| 40 | `common_moves.apply`, companion frame (`attachment`) | G | The companion frame was missed when the body builder went generic; it moved to `body_build.transparent_rope_companion` on 2026-12-01 ([rope companion](Fighter-Recompiler-Status#rope-companion-overflows-its-texture-slot-2026-12-01)) |
 | 41 | v49 placement (`0x01820000`, samples) and manifest | G | Placement owned by the [memory map](Memory-and-Allocation-Map) |
 | 42 | Inline CIC-6102 CRC | O | Duplicate of `checksum.py` |
 

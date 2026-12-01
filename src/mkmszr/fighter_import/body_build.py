@@ -50,6 +50,9 @@ SAFE_END = 0x4E544
 # (Sektor, Reptile). The stage arena is an unchecked bump allocator, so growth over stock comes
 # straight out of each stage's headroom (Fortress: 0x3C48 sampled with stock Sub-Zero).
 PRODUCT_END = FILE87_SIZE
+# The rope companion gets a transparent frame (2026-12-01). False rebuilds the earlier outputs
+# (the accepted proofs and pins made before the fix).
+ROPE_COMPANION = True
 RUN_RATE_ROM = 0x2F7A0  # ordinary Run setup: addiu a0, zero, 2
 RUN_RATE_STOCK = 0x24040002
 PUSH_TARGET, RUN_TARGET = 0x1B0, 0xEE8
@@ -1831,6 +1834,15 @@ def build_body(description: FighterDescription, clean: bytes, mkt: bytes, extras
         fallback_positions.append(pos)
     body.fallback, body.fallback_positions = fallback, fallback_positions
 
+    # Rope attachment (P28/P29): the companion actor draws through a 32x64 texture slot
+    # (``0x8002ED54``) that every bound frame is uploaded into without a size check. The pairs
+    # bind the full-body owner frame there, which overflows the slot into the next texture
+    # storage (or the minimap's reserved block above it: user save state 2026-12-01, Rayden).
+    # As Sektor composition v08: the companion gets a transparent 8x8 frame, the owner keeps his.
+    if ROPE_COMPANION:
+        chain_start = transparent_rope_companion(file87, body.chain_start, owned, log)
+        body.chain_start = chain_start
+
     body.script_offsets = dict(body_script_offsets)
     body.script_words = dict(script_words)
     body.report = {
@@ -1854,6 +1866,26 @@ def build_body(description: FighterDescription, clean: bytes, mkt: bytes, extras
         assert be32(rom, RUN_RATE_ROM) == RUN_RATE_STOCK
         put32(rom, RUN_RATE_ROM, (RUN_RATE_STOCK & ~0xFFFF) | rate)
     return body
+
+
+def transparent_rope_companion(file87: bytearray, at: int, owned: set, log: list) -> int:
+    """Point every rope-attachment pair's companion frame at a transparent 8x8 frame placed at
+    ``at`` (the free body tail); return the new start of the free tail."""
+
+    from .attachment import ATTACHMENT_PAIRS, TOKEN_COMPANION, companion_frame
+
+    at = align4(at)
+    blob, shape = companion_frame(at)
+    if at + len(blob) > TYPE_END or any(b != 0xFF for b in file87[at : at + len(blob)]):
+        raise ValueError(f"no free room for the rope companion frame at 0x{at:X}")
+    file87[at : at + len(blob)] = blob
+    for off in ATTACHMENT_PAIRS:
+        if be32(file87, off) != TOKEN_COMPANION:
+            raise ValueError(f"no rope companion pair at +0x{off:X}")
+        put32(file87, off + 4, shape)
+        owned.add(off + 4)
+    log.append(f"ROPE COMPANION transparent 8x8 frame at 0x{at:X} for {len(ATTACHMENT_PAIRS)} pairs")
+    return align4(at + len(blob))
 
 
 def translated_first_frame(slot_cfg: dict, donor: Donor):

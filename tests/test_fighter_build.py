@@ -112,6 +112,7 @@ def roms() -> tuple[bytes, bytes]:
 @needs_roms
 def test_generic_build_reproduces_the_accepted_reptile(roms: tuple[bytes, bytes],
                                                       monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+    monkeypatch.setattr(fb.body_build, "ROPE_COMPANION", False)  # accepted proofs predate it
     built = fb.build(*roms, "reptile")
     assert hashlib.sha256(built.payload).hexdigest() == V25_PAYLOAD_SHA256
     assert "throw_sounds" not in built.report  # his MKT throw plays no sounds of its own
@@ -128,6 +129,7 @@ def test_generic_build_reproduces_the_accepted_reptile(roms: tuple[bytes, bytes]
 @needs_roms
 def test_with_the_earlier_acid_settings_the_build_is_composition_v03(
         roms: tuple[bytes, bytes], monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+    monkeypatch.setattr(fb.body_build, "ROPE_COMPANION", False)  # accepted proofs predate it
     accepted_acid(monkeypatch)
     built = fb.build(*roms, "reptile")
     assert hashlib.sha256(built.payload).hexdigest() == PAYLOAD_SHA256
@@ -154,6 +156,7 @@ def test_reptile_production_placement(roms: tuple[bytes, bytes]) -> None:
 @needs_roms
 def test_without_the_morph_the_build_is_the_accepted_one(roms: tuple[bytes, bytes],
                                                          monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+    monkeypatch.setattr(fb.body_build, "ROPE_COMPANION", False)  # accepted proofs predate it
     from mkmszr.fighter_import import lower_projectile as lp
 
     accepted_acid(monkeypatch)
@@ -481,7 +484,8 @@ RAYDEN_V30_PAYLOAD_SHA256 = "05458f184d51373b"
 
 
 @needs_roms
-def test_rayden_and_reptile_moves_come_from_smre(roms: tuple[bytes, bytes]) -> None:
+def test_rayden_and_reptile_moves_come_from_smre(roms: tuple[bytes, bytes], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(fb.body_build, "ROPE_COMPANION", False)  # the v30 payload predates it
     # Without his pattern merge (body.pattern_merge, 2026-11-29): the merge moves his move art in
     # the file, which changes only the payload's art offsets (ori immediates).
     rayden = fd.load("rayden")
