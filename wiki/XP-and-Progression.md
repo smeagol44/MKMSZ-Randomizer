@@ -2,7 +2,7 @@
 
 ## Debug: start with all powers unlocked — 2026-12-01
 
-**Implementation/CI-confirmed; runtime Pending the owner.** Owner request: a debug option that starts with every power and the XP at its maximum (`RandomizerConfig.debug_all_powers`, CLI `--debug-all-powers`, web Debug options).
+**Runtime-confirmed bounded (owner, 2026-12-01: "Works as expected").** Test ROMs (CLI, seed `ALL-POWERS-1`, Sub-Zero, MKT donor): `MKMSZR_debug-all-powers_pickups_build_v01.z64` (SHA-256 `7a8f521c0f2bc5b82614f07dd6008ae32c1db20ce4007cfd8ea1e590aecabc0c`) and `MKMSZR_debug-all-powers_stock-xp_build_v01.z64` (`--no-powers-as-pickups`, SHA-256 `a9213067bf919a5d11861fe01b660c415984201aba914281ab949dfb142cbbce`); the routes played were not itemized. Owner request: a debug option that starts with every power and the XP at its maximum (`RandomizerConfig.debug_all_powers`, CLI `--debug-all-powers`, web Debug options).
 
 - **Where.** The stage-entry restore of both modes, the same entry address as the normal helper. The normal helper loads persistent XP (state `+0x44`) into current XP `0x8011200C`. The debug helper instead stores `20000` (the common ceiling, `XP_CAP_VALUE`, above the ninth threshold 7354) into `+0x44` and current XP. With Powers as pickups on, it also stores the reward count `+0x40` = 9, so a later Power Upgrade cannot lower XP to its threshold; the callback then awards nothing.
 - **Why setting XP is enough (static).** Move code calls the tier evaluator `0x80074FBC` itself (13 call sites, e.g. `0x8004A2A0..0x8004A6AC`); it clamps current XP to the stage cap and derives the tier from it. The fighter proofs' harness (XP 9999 each stage load) had every power. The evaluator is still not called at stage entry (Diagnostic B).
