@@ -131,7 +131,7 @@ The existing Runtime-confirmed `BOX n OF 4` text satisfies only the storage-stat
 
 ## Minimap
 
-**Production option (2026-11-30), runtime Pending the owner; design Runtime-confirmed bounded as minimap proofs A/B.** A 48x48 map of the stage around the player at (260, 28), just under the health bars, with a gold border: rooms and shafts, ropes, uncollected pickups (keys and crystals green), enemies and the player. Drawn from the bar process's quad set-up at `0x8005CBC4` with two 48x24 dynamic texture slots and the glyph draw `0x80073CEC`. Format, rendering rules, code and evidence: [stage geometry file and minimap](Data-Structures-and-Encodings#stage-geometry-file-minimap-investigation-2026-11-30).
+**Production option (2026-11-30), Runtime-confirmed bounded on two test builds (owner, 2026-12-01).** A 48x48 map of the stage around the player at (260, 28), just under the health bars, with a gold border: rooms and shafts, ropes, uncollected pickups (keys and crystals green), enemies and the player. Drawn from the bar process's quad set-up at `0x8005CBC4` with two 48x24 dynamic texture slots and the glyph draw `0x80073CEC`. Format, rendering rules, code and evidence: [stage geometry file and minimap](Data-Structures-and-Encodings#stage-geometry-file-minimap-investigation-2026-11-30).
 
 ## Related canonical owners
 
