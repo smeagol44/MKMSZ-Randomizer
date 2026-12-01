@@ -510,7 +510,10 @@ input[type="color"] { width: 3rem; }
   color: var(--muted);
   font-size: .77rem;
 }
-.build-version { font-family: var(--mono); }
+.build-version {
+  margin-inline-start: auto;
+  font-family: var(--mono);
+}
 
 .fighter-dialog {
   width: min(660px, calc(100% - 32px));
