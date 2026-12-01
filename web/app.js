@@ -33,6 +33,7 @@ const startingLives = document.querySelector("#startingLives");
 const startingContinues = document.querySelector("#startingContinues");
 const persistHp = document.querySelector("#persistHp");
 const debugAllKeys = document.querySelector("#debugAllKeys");
+const debugAllPowers = document.querySelector("#debugAllPowers");
 const disableAudioFix = document.querySelector("#disableAudioFix");
 const randomizerOff = document.querySelector("#randomizerOff");
 const randomizerOffHint = document.querySelector("#randomizerOffHint");
@@ -307,6 +308,7 @@ function updateSummaries() {
       "Fortress: " + fortressSummary(),
       "Completion: " + selectedText(globalCompletionMode),
       debugAllKeys.checked ? "DEBUG: all stage keys" : "",
+      debugAllPowers.checked ? "DEBUG: all powers" : "",
       disableAudioFix.checked ? "DEBUG: audio fix off" : ""
     ].filter(Boolean).join(" · ");
     buildSummaryRun.textContent = [
@@ -933,6 +935,7 @@ async function patchRom() {
       continues: continuesValue,
       persistHp: persistHp.checked,
       debugAllKeys: debugAllKeys.checked,
+      debugAllPowers: debugAllPowers.checked,
       disableAudioFix: disableAudioFix.checked,
       fighter: selectedFighter,
       randomizerOff: randomizerOff.checked,
@@ -983,6 +986,7 @@ startingLives.addEventListener("input", updateSummaries);
 startingContinues.addEventListener("input", updateSummaries);
 persistHp.addEventListener("change", updateSummaries);
 debugAllKeys.addEventListener("change", updateSummaries);
+debugAllPowers.addEventListener("change", updateSummaries);
 disableAudioFix.addEventListener("change", updateSummaries);
 minimap.addEventListener("change", updateSummaries);
 randomizerOff.addEventListener("change", updateRandomizerOffUi);

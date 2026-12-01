@@ -214,11 +214,49 @@ def _build_restore() -> bytes:
     return e.finish()
 
 
+# Debug "Start with all powers unlocked" (owner, 2026-12-01): every stage entry sets persistent
+# and current XP to the common ceiling (every tier unlocked; the native evaluator reads current
+# XP whenever a move checks its tier) and, in pickup mode, the reward count to nine so a later
+# Power Upgrade pickup cannot lower XP to its threshold.
+DEBUG_MAX_XP = XP_CAP_VALUE
+
+
+def _build_debug_restore(*, set_count: bool) -> bytes:
+    """The stage-entry restore for debug builds, no larger than :func:`_build_restore`.
+
+    It stores the ceiling instead of loading the saved XP, then tail-jumps to the four-box
+    reload wrapper: ``ra`` still holds the resume patch's return address, so no stack frame
+    is needed and the entry address stays the same.
+    """
+
+    count_va = STATE_UNCACHED_BASE + PROGRESSION_COUNT_OFFSET
+    xp_va = STATE_UNCACHED_BASE + PROGRESSION_XP_OFFSET
+    e = Emitter()
+    e.emit(lui("t0", _hi(xp_va)))
+    e.emit(addiu("t1", "zero", DEBUG_MAX_XP))
+    e.emit(sw("t1", _lo(xp_va), "t0"))
+    if set_count:
+        e.emit(addiu("t3", "zero", PROGRESSION_REWARD_COUNT))
+        e.emit(sw("t3", _lo(count_va), "t0"))
+    e.emit(lui("t2", _hi(CURRENT_XP_VA)))
+    e.emit(sw("t1", _lo(CURRENT_XP_VA), "t2"))
+    e.emit(*address_words("t9", LOAD_MASK_WRAPPER_UNCACHED_VA))
+    e.emit(jr("t9"), NOP)
+    code = e.finish()
+    if len(code) > len(_build_restore()):
+        raise AssertionError("debug restore is larger than the restore it replaces")
+    return code
+
+
+def _restore(debug_all_powers: bool, *, set_count: bool) -> bytes:
+    return _build_debug_restore(set_count=set_count) if debug_all_powers else _build_restore()
+
+
 def _align4(value: int) -> int:
     return (value + 3) & ~3
 
 
-def build_progression_extension() -> tuple[bytes, int, int]:
+def build_progression_extension(debug_all_powers: bool = False) -> tuple[bytes, int, int]:
     probe = _build_callback(0)
     table_offset = _align4(len(probe))
     table_va = PROGRESSION_EXTENSION_UNCACHED_VA + table_offset
@@ -228,7 +266,7 @@ def build_progression_extension() -> tuple[bytes, int, int]:
 
     table = b"".join(value.to_bytes(2, "big") for value in XP_THRESHOLDS)
     restore_offset = _align4(table_offset + len(table))
-    restore = _build_restore()
+    restore = _restore(debug_all_powers, set_count=True)
     end = restore_offset + len(restore)
     if end > PROGRESSION_EXTENSION_SIZE:
         raise AssertionError(
@@ -312,12 +350,12 @@ def _build_earned_xp_save_wrapper(resume_va: int) -> bytes:
     return e.finish()
 
 
-def build_earned_xp_extension() -> tuple[bytes, int, int, int]:
+def build_earned_xp_extension(debug_all_powers: bool = False) -> tuple[bytes, int, int, int]:
     pause = _build_earned_xp_save_wrapper(LIFECYCLE_PAUSE_ENTRY_UNCACHED_VA)
     reason_offset = _align4(len(pause))
     reason = _build_earned_xp_save_wrapper(LIFECYCLE_REASON_ENTRY_UNCACHED_VA)
     restore_offset = _align4(reason_offset + len(reason))
-    restore = _build_restore()
+    restore = _restore(debug_all_powers, set_count=False)
     end = restore_offset + len(restore)
     if end > EARNED_XP_EXTENSION_SIZE:
         raise AssertionError(
@@ -394,6 +432,9 @@ class EarnedXPPersistencePatch:
 
     name = "earned-xp-persistence"
 
+    def __init__(self, *, debug_all_powers: bool = False):
+        self.debug_all_powers = debug_all_powers
+
     def apply(self, rom: RomImage, context: PatchContext) -> tuple[str, ...]:
         del context
 
@@ -425,7 +466,7 @@ class EarnedXPPersistencePatch:
         for offset, expected, _patched, _label in EARNED_XP_LIFECYCLE_HOOK_PATCHES:
             rom.expect_bytes(offset, expected)
 
-        rom.write_bytes(EARNED_XP_EXTENSION_ROM, EARNED_XP_EXTENSION)
+        rom.write_bytes(EARNED_XP_EXTENSION_ROM, build_earned_xp_extension(self.debug_all_powers)[0])
         rom.write_bytes(PERSISTENCE_RESUME_ROM, EARNED_XP_RESUME_PATCH)
         for offset, _expected, patched, _label in EARNED_XP_LIFECYCLE_HOOK_PATCHES:
             rom.write_bytes(offset, patched)
@@ -449,8 +490,9 @@ class XPProgressionPatch:
 
     name = "xp-progression"
 
-    def __init__(self, *, global_mode: bool = False):
+    def __init__(self, *, global_mode: bool = False, debug_all_powers: bool = False):
         self.global_mode = global_mode
+        self.debug_all_powers = debug_all_powers
 
     def apply(self, rom: RomImage, context: PatchContext) -> tuple[str, ...]:
         if not context.seed:
@@ -510,7 +552,7 @@ class XPProgressionPatch:
         for stage_id, expected in XP_MAIN_STAGE_CAPS.items():
             rom.expect_u16(XP_CAP_TABLE_ROM + stage_id * 2, expected)
 
-        rom.write_bytes(PROGRESSION_EXTENSION_ROM, PROGRESSION_EXTENSION)
+        rom.write_bytes(PROGRESSION_EXTENSION_ROM, build_progression_extension(self.debug_all_powers)[0])
         rom.write_bytes(PERSISTENCE_RESUME_ROM, PROGRESSION_RESUME_PATCH)
 
         for stage_id, destination in selected:

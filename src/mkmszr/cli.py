@@ -85,6 +85,11 @@ def _build_parser() -> argparse.ArgumentParser:
         help="debug: start each fresh run with all 21 stage keys/crystals across boxes",
     )
     parser.add_argument(
+        "--debug-all-powers",
+        action="store_true",
+        help="debug: start with every power unlocked (XP at the 20000 ceiling on every stage entry)",
+    )
+    parser.add_argument(
         "--no-audio-fifo-fix",
         action="store_true",
         help="debug: keep the vanilla audio FIFO reserve (disables the music speed-up fix)",
@@ -176,6 +181,7 @@ def main(argv: list[str] | None = None) -> int:
         continues=args.continues,
         persist_hp=not args.no_persist_hp,
         debug_all_keys=args.debug_all_keys,
+        debug_all_powers=args.debug_all_powers,
         audio_fifo_fix=not args.no_audio_fifo_fix,
         fighter=args.fighter,
         randomizer=not args.no_randomizer,

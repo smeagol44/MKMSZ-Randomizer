@@ -58,6 +58,7 @@ const PATCH_PY = [
   "    continues=int(web_continues),",
   "    persist_hp=bool(web_persist_hp),",
   "    debug_all_keys=bool(web_debug_all_keys),",
+  "    debug_all_powers=bool(web_debug_all_powers),",
   "    audio_fifo_fix=not bool(web_disable_audio_fix),",
   "    fighter=str(web_fighter),",
   "    randomizer=not bool(web_randomizer_off),",
@@ -250,6 +251,7 @@ function setPatchGlobals(config, hasDonor) {
   pyodide.globals.set("web_continues", config.continues);
   pyodide.globals.set("web_persist_hp", config.persistHp);
   pyodide.globals.set("web_debug_all_keys", config.debugAllKeys);
+  pyodide.globals.set("web_debug_all_powers", Boolean(config.debugAllPowers));
   pyodide.globals.set("web_disable_audio_fix", config.disableAudioFix);
   pyodide.globals.set("web_fighter", config.fighter ?? "sub-zero");
   pyodide.globals.set("web_randomizer_off", Boolean(config.randomizerOff));
