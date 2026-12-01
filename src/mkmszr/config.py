@@ -53,6 +53,8 @@ class RandomizerConfig:
     continues: int = 3
     persist_hp: bool = True
     debug_all_keys: bool = False
+    # Debug (owner, 2026-12-01): every power unlocked from the start, XP at the 20,000 ceiling.
+    debug_all_powers: bool = False
     audio_fifo_fix: bool = True
     fighter: Fighter = "sub-zero"
     # False: "Turn off randomizer" (owner, 2026-11-27): a vanilla game with the imported fighter
@@ -86,6 +88,8 @@ class RandomizerConfig:
             raise ValueError("persist_hp must be a boolean")
         if type(self.debug_all_keys) is not bool:
             raise ValueError("debug_all_keys must be a boolean")
+        if type(self.debug_all_powers) is not bool:
+            raise ValueError("debug_all_powers must be a boolean")
         if type(self.audio_fifo_fix) is not bool:
             raise ValueError("audio_fifo_fix must be a boolean")
         if self.global_completion_mode not in ("all_85", "game_beatable"):

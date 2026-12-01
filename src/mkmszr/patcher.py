@@ -179,7 +179,10 @@ def build_pipeline(
         # keeps stock XP stores and ordinary Herbs callbacks. Both remove
         # stage-specific XP limits.
         patches.append(
-            XPProgressionPatch(global_mode=materialization_plan is not None)
+            XPProgressionPatch(
+                global_mode=materialization_plan is not None,
+                debug_all_powers=config.debug_all_powers,
+            )
         )
     patches.extend(
         [
@@ -261,7 +264,7 @@ def build_pipeline(
         # Stock XP remains authoritative while playing. Mirror it into the
         # existing MKSV +0x44 slot at lifecycle boundaries and reuse the
         # Diagnostic-B stage-entry restore so earned powers survive re-entry.
-        patches.append(EarnedXPPersistencePatch())
+        patches.append(EarnedXPPersistencePatch(debug_all_powers=config.debug_all_powers))
     if config.powers_as_pickups:
         # Presentation is installed late so its shared file-0x1A allocation
         # composes with optional Toasty and all earlier runtime owners.
