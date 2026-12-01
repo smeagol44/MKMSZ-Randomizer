@@ -50,6 +50,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="turn off the randomizer: the imported --fighter on a vanilla game, with his outfit, "
         "the audio fix, the logo bypass and the title branding; other settings are ignored",
     )
+    parser.add_argument(
+        "--minimap",
+        action="store_true",
+        help="add the minimap: a map of the stage around the player, top right (with or without "
+        "the randomizer)",
+    )
     parser.add_argument("--outfit", choices=modes, default="vanilla")
     parser.add_argument("--hue", type=float, help="hue in degrees for --outfit hue")
     parser.add_argument("--rgb", type=_parse_rgb, help="RRGGBB color for --outfit rgb")
@@ -173,6 +179,7 @@ def main(argv: list[str] | None = None) -> int:
         audio_fifo_fix=not args.no_audio_fifo_fix,
         fighter=args.fighter,
         randomizer=not args.no_randomizer,
+        minimap=args.minimap,
     )
 
     try:

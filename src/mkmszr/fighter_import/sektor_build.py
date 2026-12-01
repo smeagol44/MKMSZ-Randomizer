@@ -512,7 +512,7 @@ def _build(clean: bytes, mkt: bytes, *, fixed_va: int | None, link_va: int) -> d
     _trk.emit_condition(a, base='tier_homing')                                 # v45: HP condition (v54: on the Air Ice Blast slot)
     _trk.emit_callback(a, smoke='fx_smoke', explosion='fx_explosion', boom_event=ROCKET_SOUND_HOSTS['boom'])
     _fx.emit_spawn(a, 'trk_spawn', process='trk_target')
-    _fx.emit_process(a, 'trk_target', follow=('trk_follow', 'trk_heartbeat',
+    _fx.emit_process(a, 'trk_target', pool=False, follow=('trk_follow', 'trk_heartbeat',
                      _trk.TARGET_OFFSET[0] * 2, _trk.TARGET_OFFSET[1] * 2))
     _fx.emit_descriptor(a, 'trk_target_desc', TARGET_PLACED, TARGET, 1, _zapf.EXPLOSION_RESERVE)
     _trk.emit_data(a, TRK_LOOPS)
@@ -521,7 +521,7 @@ def _build(clean: bytes, mkt: bytes, *, fixed_va: int | None, link_va: int) -> d
     THROW_SOUND_HOSTS = {'grab_voice': 332, 'arm_out': 336, 'arm_throw': 437, 'arm_in': 453}
     _thr.emit_wrappers(a, (THROW_SOUND_HOSTS['grab_voice'], THROW_SOUND_HOSTS['arm_out']),
                        THROW_SOUND_HOSTS['arm_throw'], THROW_SOUND_HOSTS['arm_in'])
-    _fx.emit_process(a)
+    _fx.emit_process(a, pool=False)
     _fx.emit_descriptor(a, 'fx_smoke', SMOKE_PLACED, SMOKE, _zapf.FX_HOST_TICKS_PER_FRAME, _zapf.SMOKE_RESERVE)
     _fx.emit_descriptor(a, 'fx_explosion', EXPLOSION_PLACED, EXPLOSION, _zapf.FX_HOST_TICKS_PER_FRAME, _zapf.EXPLOSION_RESERVE)
     # v35: Fire spiked-rod trap stumble without its 8-tick hit pause (lifted; reaction 0x23 points here).

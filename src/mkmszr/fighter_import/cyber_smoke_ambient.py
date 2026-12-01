@@ -13,6 +13,13 @@ from .mips import Assembler
 SCHEDULER_SITE = 0x800131A4
 SCHEDULER = 0x80028610
 LIVE_PUFF_LIMIT = 3
+# A new burst only once no puff of the last one is alive (2026-11-30): each puff takes a texture
+# slot from the stock top-down storage, which a release only raises when it frees the lowest
+# slot, so overlapping puffs walked storage down until it ran out (minimap proof B readout fell to
+# 1 KiB while idle). With a gap every burst gives all its storage back. Same code size as before
+# (no room in the fighter file for a slot pool). False: as accepted before.
+PUFF_GAP = True
+BURST_CHILDREN = 2
 STAGE_EVENT_STATE = 0x802ECE18
 ACTIVE_STAGE = 2  # native Pause and Inventory entry both use this stage event state
 
@@ -93,7 +100,7 @@ def emit(a: Assembler, *, legacy_pause_gate: bool = False, lower_px: int = 0, ca
     # covers pending construction, visible animation and texture release.
     a.li("s1", lower_projectile.CONTROLLER_LIST)
     a.la("s2", "ambient_descriptor")
-    a.li("s3", LIVE_PUFF_LIMIT)
+    a.li("s3", BURST_CHILDREN if PUFF_GAP else LIVE_PUFF_LIMIT)
     a.li("t0", lower_projectile.CONTROLLER_CAPACITY)
     a.lw("t1", 0, "s1")
     a.move("t2", "zero")
@@ -108,7 +115,7 @@ def emit(a: Assembler, *, legacy_pause_gate: bool = False, lower_px: int = 0, ca
     a.bne("t3", "t4", "ambient_next")
     a.lw("t3", effects.FX_DESCRIPTOR, "t1")
     a.bne("t3", "s2", "ambient_next")
-    a.addiu("s3", "s3", -1)
+    a.addiu("s3", "s3", -BURST_CHILDREN if PUFF_GAP else -1)  # gap: any live puff refuses the burst
     a.beqz("s3", "ambient_done")
     a.label("ambient_next")
     a.lw("t1", 0, "t1")

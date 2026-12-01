@@ -25,18 +25,24 @@ def _module(name: str):
 
 
 @pytest.mark.parametrize(
-    ("live", "state", "stage_event", "stealth", "active_player", "expected"),
+    ("gap", "live", "state", "stage_event", "stealth", "active_player", "expected"),
     [
-        (0, 0, 2, False, True, 2), (1, 0, 2, False, True, 2),
-        (2, 0, 2, False, True, 1), (3, 0, 2, False, True, 0),
-        (0, 1, 2, False, True, 2), (0, 2, 2, False, True, 0),
-        (0, 3, 2, False, True, 0), (0, 0, 7, False, True, 0),
-        (0, 0, 2, True, True, 0), (0, 0, 2, False, False, 0),
+        # PUFF_GAP (2026-11-30): a burst of two only once no puff is alive
+        (True, 0, 0, 2, False, True, 2), (True, 1, 0, 2, False, True, 0),
+        (True, 2, 0, 2, False, True, 0), (True, 3, 0, 2, False, True, 0),
+        # the earlier rule (up to three live puffs, topped up), kept for its pinned build
+        (False, 0, 0, 2, False, True, 2), (False, 1, 0, 2, False, True, 2),
+        (False, 2, 0, 2, False, True, 1), (False, 3, 0, 2, False, True, 0),
+        (True, 0, 1, 2, False, True, 2), (True, 0, 2, 2, False, True, 0),
+        (True, 0, 3, 2, False, True, 0), (True, 0, 0, 7, False, True, 0),
+        (True, 0, 0, 2, True, True, 0), (True, 0, 0, 2, False, False, 0),
     ],
 )
 def test_ambient_puff_admission(
-    live: int, state: int, stage_event: int, stealth: bool, active_player: bool, expected: int
+    monkeypatch: pytest.MonkeyPatch,
+    gap: bool, live: int, state: int, stage_event: int, stealth: bool, active_player: bool, expected: int
 ) -> None:
+    monkeypatch.setattr(ambient, "PUFF_GAP", gap)
     base = 0xA0100000
     a = Assembler(base, cached_calls=True)
     ambient.emit(a)

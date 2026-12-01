@@ -17,6 +17,9 @@ Body fields:
   without it the air throw is innate.
 * ``ambient_smoke_offset_px`` (optional): placement adjustment for the bounded smoke puff
   effect, which is independent of SMRE.
+* ``effect_slot_pool`` (optional, false): the fighter's effects reuse a per-stage pool of
+  texture slots (``effects.emit_slot_pool``). For effects that overlap without a gap (Sektor's
+  missile trail), which otherwise walk the stock top-down texture storage down.
 * ``body.slots``: host primary slots imported by the generic rule "host slot *i* takes MKT
   table 0 index *i*" (Wiki ``Fighter-Recompiler-Inventory``).
 * ``body.slot_sources`` (optional, computed layout only): host slot -> ``"table0:0xNN"`` or
@@ -208,6 +211,7 @@ class FighterDescription:
     air_throw_floor_px: int | None = None
     air_throw_power: str | None = None
     ambient_smoke_offset_px: int | None = None
+    effect_slot_pool: bool = False
 
 
 def _int(value: Any, where: str, errors: list[str]) -> int | None:
@@ -514,9 +518,12 @@ def validate(data: Any) -> FighterDescription:
         type(ambient_smoke_offset_px) is not int or not -255 <= ambient_smoke_offset_px <= 255
     ):
         errors.append("ambient_smoke_offset_px: expected an integer in -255..255")
+    effect_slot_pool = data.get("effect_slot_pool", False)
+    if type(effect_slot_pool) is not bool:
+        errors.append("effect_slot_pool: expected true or false")
     unknown = set(data) - {"format", "id", "display_name", "title", "donor", "body", "legacy", "notes",
                            "commands", "remove_commands", "icons", "help", "costs", "specials", "smre", "tiers",
-                           "outfit", "air_throw_floor_px", "air_throw_power", "ambient_smoke_offset_px"}  # fmt: skip
+                           "outfit", "air_throw_floor_px", "air_throw_power", "ambient_smoke_offset_px", "effect_slot_pool"}  # fmt: skip
     if unknown:
         errors.append(f"unknown keys: {', '.join(sorted(unknown))}")
     if errors:
@@ -529,7 +536,7 @@ def validate(data: Any) -> FighterDescription:
         legacy=tuple(legacy), commands=dict(commands), remove_commands=tuple(remove), smre=smre,
         icons=icons, help=help_text, costs=costs, specials=specials, outfit=outfit, tiers=dict(tiers),
         air_throw_floor_px=air_throw_floor_px, air_throw_power=air_throw_power,
-        ambient_smoke_offset_px=ambient_smoke_offset_px,
+        ambient_smoke_offset_px=ambient_smoke_offset_px, effect_slot_pool=effect_slot_pool,
     )  # fmt: skip
 
 

@@ -37,6 +37,7 @@ const debugAllKeys = document.querySelector("#debugAllKeys");
 const disableAudioFix = document.querySelector("#disableAudioFix");
 const debugOptionsSummary = document.querySelector("#debugOptionsSummary");
 const randomizerOff = document.querySelector("#randomizerOff");
+const minimap = document.querySelector("#minimap");
 // "Turn off randomizer": these groups are locked while it is on (a vanilla game + the fighter).
 const RANDOMIZER_GROUPS = ["#randomizerFeaturesGroup", "#runSettingsGroup", "#gameSettingsGroup",
   "#debugOptionsGroup"].map((selector) => document.querySelector(selector));
@@ -333,6 +334,7 @@ function updateSummaries() {
       debugOptionsSummary]) summary.textContent = "Not used: randomizer off";
     buildSummaryRun.textContent = "Randomizer off: vanilla game with the swapped character";
   }
+  if (minimap.checked) buildSummaryRun.textContent += " · Minimap";
 }
 
 async function copyText(value, button) {
@@ -951,7 +953,8 @@ async function patchRom() {
       debugAllKeys: debugAllKeys.checked,
       disableAudioFix: disableAudioFix.checked,
       fighter: selectedFighter,
-      randomizerOff: randomizerOff.checked
+      randomizerOff: randomizerOff.checked,
+      minimap: minimap.checked
     }
   });
 }
@@ -997,6 +1000,7 @@ startingContinues.addEventListener("input", updateSummaries);
 persistHp.addEventListener("change", updateSummaries);
 debugAllKeys.addEventListener("change", updateSummaries);
 disableAudioFix.addEventListener("change", updateSummaries);
+minimap.addEventListener("change", updateSummaries);
 randomizerOff.addEventListener("change", updateRandomizerOffUi);
 globalCompletionMode.addEventListener("change", updateSummaries);
 customRequiredPowers.addEventListener("input", updateSummaries);

@@ -47,6 +47,17 @@ PROCESS_FREE_LIST = 0x80111DC8
 OBJECT_FREE_LIST = 0x802D0E34
 FILE87_BASE_PTR = 0x80291C10
 EFFECT_PROCESS_ID = 0x100  # as the stock Ice helper
+
+# Texture-slot pool (2026-11-30). The stock release raises the storage top only when the released
+# slot is the lowest, so effects that overlap without a gap (a missile's trail, Cyber Smoke's idle
+# puffs) walk storage down until every acquire fails (minimap proof B readout). With the pool an
+# effect process keeps its slot when it ends and the next effect of the same size reuses it; pool
+# data sits in the fighter's code blob, which every stage load reloads. Opt-in per fighter
+# (description ``effect_slot_pool``); False here disables it everywhere.
+SLOT_POOL = True
+POOL_ENTRIES = 8
+F_SLOT_RECORDS = 0x802E83F0  # 16 bytes per slot: +0x0E in use
+F_SLOT_BACKING = 0x800ED940  # 4 bytes per slot
 FRONT_SUBLAYER = 0xFFFF  # stock helper value: drawn in front of its layer
 
 # Controller fields of an effect process (copied from the spawner by 0x8002830C, then
@@ -582,6 +593,7 @@ def emit_process(
     follow: tuple[str, str, int, int] | None = None,
     render_position: bool = False,
     drift: tuple[int, int] | None = None,
+    pool: bool = False,
 ) -> None:
     """The effect process entry (never returns). ``s0`` slot, ``s1`` controller,
     ``s2`` actor, ``s3`` file base, ``s4`` descriptor.
@@ -593,7 +605,12 @@ def emit_process(
     controller word is 0. The owner can end any way it likes; the follower cleans up.
 
     ``drift = (outward x speed, signed y speed)`` uses native world velocity.
+
+    ``pool``: take and give back the texture slot through :func:`emit_slot_pool`'s helpers
+    (when :data:`SLOT_POOL`; the caller emits the helpers).
     """
+
+    pooled = pool and SLOT_POOL
 
     a.label(label)
     a.addiu("sp", "sp", -0x20)
@@ -604,7 +621,10 @@ def emit_process(
     a.lw("s4", FX_DESCRIPTOR, "s1")
     a.lhu("a0", 8, "s4")
     a.lhu("a1", 0xA, "s4")
-    a.jal(F_SLOT_ACQUIRE)
+    if pooled:
+        a.jal_label("fx_pool_acquire")
+    else:
+        a.jal(F_SLOT_ACQUIRE)
     a.bltz("v0", label + "_exit")
     a.move("s0", "v0")
     a.lw("a0", 4, "s4")
@@ -690,7 +710,10 @@ def emit_process(
     a.jal(F_SLEEP)
     a.label(label + "_release")
     a.move("a0", "s0")
-    a.jal(F_SLOT_RELEASE)
+    if pooled:
+        a.jal_label("fx_pool_release")
+    else:
+        a.jal(F_SLOT_RELEASE)
     a.label(label + "_exit")
     a.jal(F_PROCESS_EXIT)
     a.beq("zero", "zero", label + "_exit")
@@ -747,3 +770,108 @@ def _emit_follow(a: Assembler, label: str, follow: str, heartbeat: str, dx: int,
     a.slti("t2", "s7", 2)
     a.bnez("t2", label + "_track")
     a.beq("zero", "zero", label + "_remove")
+
+
+def emit_slot_pool(a: Assembler, entries: int = POOL_ENTRIES) -> None:
+    """The pool helpers and data for :func:`emit_process` (once per assembler; nothing when
+    :data:`SLOT_POOL` is off). Entry: slot id (0 empty), backing, ``w << 16 | h``, in use.
+
+    ``fx_pool_acquire(w, h)``: a free pooled slot of that size that is still the effect's (record
+    ``+0x0E`` set, backing unchanged), else a new slot, kept in an empty or stale entry when there
+    is one (else unpooled). ``fx_pool_release(slot)``: a pooled slot is only marked free; any
+    other slot is released."""
+
+    if not SLOT_POOL or "fx_pool_acquire" in a.labels:  # (callers pass the fighter's opt-in)
+        return
+
+    def valid(entry: str, slot: str, stale: str) -> None:  # t4/t5/t6
+        a.sll("t4", slot, 4)
+        a.li("t5", F_SLOT_RECORDS)
+        a.addu("t4", "t4", "t5")
+        a.lh("t5", 0xE, "t4")
+        a.beqz("t5", stale)
+        a.sll("t4", slot, 2)
+        a.li("t5", F_SLOT_BACKING)
+        a.addu("t4", "t4", "t5")
+        a.lw("t5", 0, "t4")
+        a.lw("t6", 4, entry)
+        a.bne("t5", "t6", stale)
+
+    a.label("fx_pool_acquire")
+    a.addiu("sp", "sp", -0x20)
+    a.sw("ra", 0x1C, "sp")
+    a.sw("a0", 0x10, "sp")
+    a.sw("a1", 0x14, "sp")
+    a.sll("t9", "a0", 16)
+    a.andi("t8", "a1", 0xFFFF)
+    a.or_("t9", "t9", "t8")
+    a.sw("t9", 0x18, "sp")
+    a.la("t0", "fx_pool")
+    a.li("t1", entries)
+    a.label("fx_pool_find")
+    a.lw("t2", 0, "t0")
+    a.beqz("t2", "fx_pool_find_next")
+    a.lw("t3", 12, "t0")
+    a.bnez("t3", "fx_pool_find_next")
+    a.lw("t3", 8, "t0")
+    a.bne("t3", "t9", "fx_pool_find_next")
+    valid("t0", "t2", "fx_pool_find_next")
+    a.li("t3", 1)
+    a.sw("t3", 12, "t0")
+    a.move("v0", "t2")
+    a.beq("zero", "zero", "fx_pool_done")
+    a.label("fx_pool_find_next")
+    a.addiu("t0", "t0", 16)
+    a.addiu("t1", "t1", -1)
+    a.bnez("t1", "fx_pool_find")
+    a.jal(F_SLOT_ACQUIRE)  # a0/a1 still hold (w, h)
+    a.bltz("v0", "fx_pool_done")
+    a.la("t0", "fx_pool")
+    a.li("t1", entries)
+    a.label("fx_pool_home")
+    a.lw("t2", 0, "t0")
+    a.beqz("t2", "fx_pool_take")
+    a.lw("t3", 12, "t0")
+    a.bnez("t3", "fx_pool_home_next")
+    valid("t0", "t2", "fx_pool_take")
+    a.label("fx_pool_home_next")
+    a.addiu("t0", "t0", 16)
+    a.addiu("t1", "t1", -1)
+    a.bnez("t1", "fx_pool_home")
+    a.beq("zero", "zero", "fx_pool_done")  # no room: an unpooled slot
+    a.label("fx_pool_take")
+    a.sw("v0", 0, "t0")
+    a.sll("t4", "v0", 2)
+    a.li("t5", F_SLOT_BACKING)
+    a.addu("t4", "t4", "t5")
+    a.lw("t5", 0, "t4")
+    a.sw("t5", 4, "t0")
+    a.lw("t3", 0x18, "sp")
+    a.sw("t3", 8, "t0")
+    a.li("t3", 1)
+    a.sw("t3", 12, "t0")
+    a.label("fx_pool_done")
+    a.lw("ra", 0x1C, "sp")
+    a.jr_ra()
+    a.addiu("sp", "sp", 0x20)
+
+    a.label("fx_pool_release")
+    a.la("t0", "fx_pool")
+    a.li("t1", entries)
+    a.label("fx_pool_back")
+    a.lw("t2", 0, "t0")
+    a.bne("t2", "a0", "fx_pool_back_next")
+    a.lw("t3", 12, "t0")
+    a.beqz("t3", "fx_pool_back_next")
+    a.jr_ra()
+    a.sw("zero", 12, "t0")  # (delay slot) marked free; the slot stays the effect's
+    a.label("fx_pool_back_next")
+    a.addiu("t0", "t0", 16)
+    a.addiu("t1", "t1", -1)
+    a.bnez("t1", "fx_pool_back")
+    a.j(F_SLOT_RELEASE)
+    while a.pc() & 3:
+        a.nop()
+    a.label("fx_pool")
+    for _ in range(entries * 4):
+        a.raw(0)
