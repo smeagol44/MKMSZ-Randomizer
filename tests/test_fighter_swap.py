@@ -280,8 +280,9 @@ def test_cyber_smoke_cli_composition(tmp_path: Path) -> None:
     # (before: baef0e26...), shadowless 5x5 marks (before: 330d2e5f...)
     # 2026-11-30: a new puff burst only once no puff is alive (cyber_smoke_ambient.PUFF_GAP; idle
     # puffs walked texture storage down to nothing); before: SMOKE_CLI_NO_GAP_SHA256
-    # 2026-12-01: the rope companion draws a transparent 8x8 frame (before: 96ee6934...)
-    assert hashlib.sha256(rom).hexdigest() == "2f89085d76a453ca2493a591639ddf70dc0d722723df031ce2d57a0748b9ce0f"
+    # 2026-12-01: the rope companion draws a transparent 8x8 frame (before: 96ee6934...); the Air
+    # Grab gate reloads the controller after the tier check (before: 2f89085d...)
+    assert hashlib.sha256(rom).hexdigest() == "608f43ae4de9fa1f8b9c2898aef0e078bae6ae16515fbf810d606eec9495488a"
     start = fs._be32(rom, body_build.FILE_TABLE_87)
     end = fs._be32(rom, body_build.FILE_TABLE_87 + 4)
     assert end - start <= body_build.PRODUCT_END
@@ -344,7 +345,8 @@ def test_cli_randomizer_off_with_cyber_smoke(tmp_path: Path) -> None:
     assert int.from_bytes(rom[at : at + 4], "big") & ~0x20000000 in payload
 
 
-SMOKE_CLI_NO_GAP_SHA256 = "5c9474da785f8c55079788e0a02cc789999189512fe2dd23f0bb9131785b29d4"
+# 2026-12-01: with the Air Grab gate fix (before: 5c9474da...)
+SMOKE_CLI_NO_GAP_SHA256 = "59865abe76e18b06d3be292373ffb868610761ff26ee1483a2b5485f72716aca"
 
 
 @needs_roms

@@ -104,10 +104,15 @@ def test_air_grab_opening_takes_the_fighter_branch_and_lands_with_a_thud() -> No
         assert stop.target == host.F_EXIT
 
 
+PICK_ARG = 0x80310000
+
+
 @pytest.mark.parametrize(("tier", "grabs"), [(4, False), (5, True), (9, True)])
 def test_air_grab_as_a_power_needs_its_slot_tier(tier: int, grabs: bool) -> None:
     """``air_throw_power`` (Cyber Smoke: ice_clone, owner 2026-11-30): below that slot's tier the
-    press falls to the stock Block; at or above it, the grab is picked."""
+    press falls to the stock Block; at or above it, the grab is picked with the player's
+    controller (owner save state 2026-12-01: the evaluator leaves a0 at 0, and air_pick(0) read
+    address 0x654 and stopped the game thread on every Block press)."""
 
     from mkmszr.fighter_import import lower_special
 
@@ -115,7 +120,9 @@ def test_air_grab_as_a_power_needs_its_slot_tier(tier: int, grabs: bool) -> None
     base = 0xA0100000
     a = Assembler(base, cached_calls=True)
     grab._emit_press(a, gate)
-    a.label("air_pick")  # stub: a target was found
+    a.label("air_pick")  # stub: records its argument; a target was found
+    a.li("t0", PICK_ARG)
+    a.sw("a0", 0, "t0")
     a.li("v0", 1)
     a.jr("ra")
     a.nop()
@@ -131,6 +138,8 @@ def test_air_grab_as_a_power_needs_its_slot_tier(tier: int, grabs: bool) -> None
     stop = m.run(base)
     assert stop.kind == "call" and stop.target == lower_special.F_TIER
     m.regs[REG["v0"]] = tier
+    m.regs[REG["a0"]] = 0  # the evaluator spends its XP argument
     stop = m.run(stop.resume)
     expected = grab.F_INPUT_TRANSFER if grabs else grab.STOCK_BLOCK_PRESS
     assert stop.kind in ("jump", "return") and stop.target & 0x1FFFFFFF == expected & 0x1FFFFFFF  # j, or jr t9
+    assert m.load(PICK_ARG) == (ctrl if grabs else 0)  # air_pick ran with the controller

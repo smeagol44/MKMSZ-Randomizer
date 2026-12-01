@@ -224,6 +224,11 @@ def _emit_press(a: Assembler, gate_va: int | None = None) -> None:
         a.lh("t0", lo(gate_va + 2), "t0")  # the slot's threshold N (slti v0, v0, N)
         a.slt("t1", "v0", "t0")
         a.bnez("t1", "air_stock_block")
+        # The evaluator takes XP in a0 and leaves it spent (0): reload the player's controller
+        # for air_pick (owner save state 2026-12-01: air_pick(0) read 0x654 and the game thread
+        # stopped on every Block press once the tier was reached).
+        _load_word(a, "t0", host.CURRENT_CTRL)
+        a.lw("a0", INPUT_OWNER, "t0")
     a.jal_label("air_pick")
     a.beqz("v0", "air_stock_block")
     a.li("a0", 1)
