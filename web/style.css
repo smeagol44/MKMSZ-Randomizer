@@ -114,19 +114,56 @@ code { color: var(--bright); font-family: var(--mono); }
   clip-path: polygon(61% 100%, 97% 43%, 88% 100%);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .hero-ice span::after {
+  .hero-ice span {
+    --ice-x: calc(-1 * clamp(9px, 1.8vw, 24px));
+    --ice-y: -8px;
+    --ice-angle: -1.4deg;
+    inset: 0 -12px -16px 0;
+    transform-origin: 75% 90%;
+    animation: ice-drift 12s ease-in-out infinite;
+  }
+  .hero-ice span:nth-child(2) {
+    --ice-x: clamp(7px, 1.3vw, 18px);
+    --ice-y: -10px;
+    --ice-angle: 1deg;
+    animation-delay: -4s;
+  }
+  .hero-ice span:nth-child(3) {
+    --ice-x: calc(-1 * clamp(6px, 1vw, 14px));
+    --ice-y: -6px;
+    --ice-angle: 1.5deg;
+    animation-duration: 6s;
+    animation-delay: -1.5s;
+  }
+  .hero-ice::before,
+  .hero-ice::after {
     position: absolute;
-    inset: 0 auto 0 0;
-    width: 42%;
-    background: linear-gradient(122deg,
-      transparent 20%, #76dcff14 39%, #c2faff59 57%, #76dcff1a 68%, transparent 84%);
-    animation: ice-sheen 9s linear infinite;
+    z-index: -1;
+    bottom: 29%;
+    left: 29%;
+    width: 9px;
+    height: 14px;
+    background: linear-gradient(115deg, #b2f2ff 48%, #4b9ccb 50%);
+    clip-path: polygon(65% 0, 100% 42%, 27% 100%, 0 53%);
+    animation: ice-splinter 12s linear infinite;
     content: "";
   }
+  .hero-ice::after {
+    bottom: 48%;
+    left: 72%;
+    width: 6px;
+    height: 10px;
+    animation-delay: -6s;
+  }
 }
-@keyframes ice-sheen {
-  0% { transform: translateX(-100%); }
-  62%, 100% { transform: translateX(245%); }
+@keyframes ice-drift {
+  0%, 100% { transform: none; }
+  50% { transform: translate(var(--ice-x), var(--ice-y)) rotate(var(--ice-angle)); }
+}
+@keyframes ice-splinter {
+  0% { opacity: 0; transform: translate(0, 0) rotate(-12deg); }
+  22% { opacity: .6; }
+  60%, 100% { opacity: 0; transform: translate(22px, -48px) rotate(28deg); }
 }
 .runtime-status {
   display: flex;
