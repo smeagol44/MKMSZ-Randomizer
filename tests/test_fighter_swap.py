@@ -38,7 +38,9 @@ SEKTOR_BUILD_SHA256 = "e35df9c55330ff6d2ce2d19fab7c357c421e3b0884f3a4a7826ca62df
 # (before: b8cabc6b..., cd46348a..., 751a2d3d...)
 # 2026-11-30: Sektor's effects reuse a per-stage texture-slot pool (description effect_slot_pool;
 # his missile trail walked texture storage down). Before: SEKTOR_CLI_UNPOOLED_SHA256.
-SEKTOR_CLI_SHA256 = "0b8b9803c6c248229f66437cfcb048d9bb26c2011ef1d08b8445e811c6d8c0bd"
+# 2026-12-01: the rope companion draws a transparent 8x8 frame (body_build.ROPE_COMPANION; the
+# full-body frame overflowed its 32x64 slot); before: 0b8b9803...
+SEKTOR_CLI_SHA256 = "ebd5ae90670f3f851dc8817d69dd1aeb8315bb7808e7fb1a512bcffc2368b588"
 SEKTOR_CLI_UNPOOLED_SHA256 = "35d0003f98b02414217371696285529157800c364a4d613a8bed2d6e6e94e4e9"
 
 
@@ -112,8 +114,11 @@ needs_roms = pytest.mark.skipif(not (CLEAN and DONOR), reason="needs MKMSZR_CLEA
 
 
 @needs_roms
-def test_sektor_build_matches_the_proof_line() -> None:
+def test_sektor_build_matches_the_proof_line(monkeypatch: pytest.MonkeyPatch) -> None:
+    from mkmszr.fighter_import import body_build
     from mkmszr.fighter_import.sektor_build import build
+
+    monkeypatch.setattr(body_build, "ROPE_COMPANION", False)  # the legacy line places its own
 
     made = build(Path(CLEAN).read_bytes(), Path(DONOR).read_bytes(), fixed_va=fs.FIXED_VA)
     assert hashlib.sha256(made["rom"]).hexdigest() == SEKTOR_BUILD_SHA256
@@ -130,9 +135,10 @@ def test_cli_sektor_build_is_pinned(tmp_path: Path) -> None:
 
 @needs_roms
 def test_without_the_slot_pool_the_sektor_build_is_the_earlier_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from mkmszr.fighter_import import effects
+    from mkmszr.fighter_import import body_build, effects
 
     monkeypatch.setattr(effects, "SLOT_POOL", False)
+    monkeypatch.setattr(body_build, "ROPE_COMPANION", False)  # the pin predates it
     out = tmp_path / "sektor.z64"
     assert main(["--mkt-rom", DONOR, "--seed", "SEKTOR-PROD-1", "--debug-all-keys",
                  "--fighter", "sektor", CLEAN, str(out)]) == 0  # fmt: skip
@@ -152,7 +158,8 @@ def test_without_the_slot_pool_the_sektor_build_is_the_earlier_one(tmp_path: Pat
 # (before: e8cfdd7d...)
 # 2026-11-30: the Mana marks by the Ice bar, then BOX 1 2 3 4, then shadowless 5x5 marks
 # (before: b128905e..., 14c4aad7..., 690cc83f...)
-REPTILE_CLI_SHA256 = "897c8e7bbd7d0a61c8690e798c38715e19962cee6b75ee03ccef921edfd08157"
+# 2026-12-01: the rope companion draws a transparent 8x8 frame (before: 897c8e7b...)
+REPTILE_CLI_SHA256 = "a4aecc87d145b5103ffc4168ed4ac1318df825248616296db0c7f5dbaf55828a"
 
 
 @needs_roms
@@ -273,7 +280,8 @@ def test_cyber_smoke_cli_composition(tmp_path: Path) -> None:
     # (before: baef0e26...), shadowless 5x5 marks (before: 330d2e5f...)
     # 2026-11-30: a new puff burst only once no puff is alive (cyber_smoke_ambient.PUFF_GAP; idle
     # puffs walked texture storage down to nothing); before: SMOKE_CLI_NO_GAP_SHA256
-    assert hashlib.sha256(rom).hexdigest() == "96ee6934312b1c32abdcc77b3e4948f4aeaa46e4112d4b91e22b2e0bc90318e7"
+    # 2026-12-01: the rope companion draws a transparent 8x8 frame (before: 96ee6934...)
+    assert hashlib.sha256(rom).hexdigest() == "2f89085d76a453ca2493a591639ddf70dc0d722723df031ce2d57a0748b9ce0f"
     start = fs._be32(rom, body_build.FILE_TABLE_87)
     end = fs._be32(rom, body_build.FILE_TABLE_87 + 4)
     assert end - start <= body_build.PRODUCT_END
@@ -341,9 +349,10 @@ SMOKE_CLI_NO_GAP_SHA256 = "5c9474da785f8c55079788e0a02cc789999189512fe2dd23f0bb9
 
 @needs_roms
 def test_without_the_puff_gap_the_smoke_build_is_the_earlier_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from mkmszr.fighter_import import cyber_smoke_ambient
+    from mkmszr.fighter_import import body_build, cyber_smoke_ambient
 
     monkeypatch.setattr(cyber_smoke_ambient, "PUFF_GAP", False)
+    monkeypatch.setattr(body_build, "ROPE_COMPANION", False)  # the pin predates it
     output = tmp_path / "smoke.z64"
     assert main([
         CLEAN, str(output), "--mkt-rom", DONOR, "--seed", "SMOKE-COMPOSITION-1",
