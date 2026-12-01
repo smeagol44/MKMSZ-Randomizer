@@ -10,12 +10,12 @@ from mkmszr.fighter_import.mkmsz_fighter import TABLE1_OFFSET
 F = 0x30000  # frame offsets live far past the scripts
 
 
-def _file() -> bytearray:
+def _file(kick: list[int] | None = None) -> bytearray:
     data = bytearray(0x800)
     scripts = {
         (0, 0x04): [F + 1 * 4, F + 2 * 4, 0],  # duck
         (0, 0x05): [F + 3 * 4, 2, F + 4 * 4, 0],  # duck turn (flip token in between)
-        (0, 0x0A): [F + 5 * 4, F + 6 * 4, F + 7 * 4, 0],  # duck low kick
+        (0, 0x0A): kick or [F + 5 * 4, F + 6 * 4, F + 7 * 4, 0],  # duck low kick
         (0, 0x1E): [F + 8 * 4, F + 9 * 4, 0, F + 10 * 4, F + 11 * 4, 0],  # knockdown, 2 phases
         (0, 0x2A): [F, F, 6, 1, 5, F, 6, 2, 3, F, F, 0, F],  # death: callbacks keep their words
         (1, 0x02): [F, F, F, 0],  # slide
@@ -44,6 +44,17 @@ def _file() -> bytearray:
 def test_slide_takes_duck_turn_and_low_kick_frames() -> None:
     out = cm.apply(_file())
     assert cm.frames(out, cm.SLIDE) == [F + 4, F + 12, F + 28]
+
+
+def test_slide_takes_the_low_kicks_extended_pose() -> None:
+    """The last frame of the kick's first phase, however many frames extend it (owner,
+    2026-12-01: Rayden's kick extends in four frames, so the third was not his extended pose);
+    the frames that return to the crouch are not used."""
+
+    four = [F + 5 * 4, F + 6 * 4, F + 7 * 4, F + 13 * 4, 0, F + 7 * 4, F + 5 * 4, 0]
+    assert cm.frames(cm.apply(_file(four)), cm.SLIDE) == [F + 4, F + 12, F + 52]
+    two = [F + 5 * 4, F + 6 * 4, 0, F + 5 * 4, 0]
+    assert cm.frames(cm.apply(_file(two)), cm.SLIDE) == [F + 4, F + 12, F + 24]
 
 
 def test_death_takes_the_knockdown_and_holds_the_last_frame() -> None:
