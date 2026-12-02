@@ -12,6 +12,10 @@ is no change, and the other of red and green swaps those two channels, the way S
   fighter description's ``outfit`` section.
 * Rayden (milestone 6): his blue tunic, entries 2..4, own colour blue: vanilla keeps it, and red
   and green become absolute hues (0 and 120 degrees; a channel swap would leave blue blue).
+* Cyber Smoke (owner, 2026-12-02: "the same as Sektor, given they share sprites"): his blue
+  plating ramp, entries 1..7, own colour blue. Sektor's outfit covers MKT donor indices 2..13;
+  Smoke's automatic colour reduction puts those in entries 1..7 (entry 1 also holds donor 1,
+  entry 7 donor 14 and 15); entries 8..14 are his neutral greys.
 """
 
 from __future__ import annotations

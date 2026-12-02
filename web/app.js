@@ -67,7 +67,7 @@ const fighterHover = document.querySelector("#fighterHover");
 
 const FIGHTER_LABELS = { "sub-zero": "Sub-Zero", sektor: "Sektor", reptile: "Reptile", rayden: "Rayden", "cyber-smoke": "Cyber Smoke" };
 // Fighters with an outfit recolour; the others keep their own colours (outfit locked to Vanilla).
-const OUTFIT_FIGHTERS = ["sub-zero", "sektor", "reptile", "rayden"];
+const OUTFIT_FIGHTERS = ["sub-zero", "sektor", "reptile", "rayden", "cyber-smoke"];
 // Title character default per fighter; the field follows the fighter unless the user typed
 // their own name (still editable either way).
 const FIGHTER_TITLES = { "sub-zero": "SUB-ZERO", sektor: "SEKTOR", reptile: "REPTILE", rayden: "RAYDEN", "cyber-smoke": "SMOKE" };

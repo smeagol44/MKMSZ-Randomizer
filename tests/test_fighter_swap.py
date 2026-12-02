@@ -52,6 +52,7 @@ def test_config_accepts_the_fighters_and_requires_classic_specials() -> None:
     assert RandomizerConfig(fighter="reptile", outfit=OutfitConfig(mode="red")).fighter == "reptile"
     assert RandomizerConfig(fighter="rayden", outfit=OutfitConfig(mode="green")).fighter == "rayden"
     assert RandomizerConfig(fighter="sektor", outfit=OutfitConfig(mode="red")).fighter == "sektor"
+    assert RandomizerConfig(fighter="cyber-smoke", outfit=OutfitConfig(mode="red")).fighter == "cyber-smoke"
     with pytest.raises(ValueError):
         RandomizerConfig(fighter="scorpion")  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="CLASSIC"):
@@ -186,6 +187,33 @@ def test_cli_reptile_outfit_recolours_only_his_greens(tmp_path: Path) -> None:
     vanilla, purple = fighter_file("vanilla"), fighter_file("purple")
     changed = {(i - PALETTE_OFFSET) // 2 for i in range(len(vanilla)) if vanilla[i] != purple[i]}
     assert changed == {10, 11, 12, 13, 14}  # his greens; skin, greys and black stay
+
+
+@needs_roms
+def test_smoke_outfit_recolours_sektors_pixels(tmp_path: Path) -> None:
+    """Owner, 2026-12-02: Cyber Smoke's outfit covers what Sektor's does (they share sprites):
+    his blue plating ramp, entries 1..7; his greys and black stay. Red is an absolute hue on his
+    own blue (as Rayden's)."""
+
+    from mkmszr.fighter_import.outfit import PALETTE_OFFSET
+    from mkmszr.patcher import patch_bytes
+    from mkmszr.patches import palette as pal
+
+    def fighter_file(mode: str) -> bytes:
+        config = RandomizerConfig(seed="SMOKE-OUTFIT-1", fighter="cyber-smoke", randomizer=False,
+                                  outfit=OutfitConfig(mode=mode))  # fmt: skip
+        rom = patch_bytes(Path(CLEAN).read_bytes(), config, fighter_donor=Path(DONOR).read_bytes()).data
+        entry = 0x000A5010 + 0x87 * 12
+        start, end = (int.from_bytes(rom[entry + k : entry + k + 4], "big") for k in (0, 4))
+        return rom[start:end]
+
+    vanilla, red = fighter_file("vanilla"), fighter_file("red")
+    changed = {(i - PALETTE_OFFSET) // 2 for i in range(len(vanilla)) if vanilla[i] != red[i]}
+    assert changed == set(range(1, 8))
+    for index in changed:
+        word = int.from_bytes(red[PALETTE_OFFSET + 2 * index : PALETTE_OFFSET + 2 * index + 2], "big")
+        r, g, b, _high = pal.decode_bgr555(word)
+        assert r >= g and r >= b  # red now
 
 
 # Rayden through the product option (milestone 6): his file 0x87 and samples in the enlarged

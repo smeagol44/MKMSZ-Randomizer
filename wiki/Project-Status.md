@@ -14,6 +14,7 @@ Last consolidated: 2026-10-01. Focused global-generation promotion update: 2026-
 
 ## Recent updates
 
+- 2026-12-02 Cyber Smoke gets an outfit (owner): the same plating Sektor's outfit recolours (Smoke's entries 1..7, own colour blue); the web outfit menu is no longer locked for him. Runtime-confirmed bounded (owner, red outfit). ([status](Fighter-Recompiler-Status#cyber-smoke-gets-an-outfit-2026-12-02))
 - 2026-12-01 Imported fighters' Slide/Super Slide pose is now the last frame of the crouching low kick's extension (owner rule); only Rayden changes (fourth frame instead of third). Implementation/CI-confirmed. ([status](Fighter-Recompiler-Status#slide-pose-the-low-kicks-extended-frame-2026-12-01))
 - 2026-12-01 Cyber Smoke froze on every Block press once Air Grab's tier (5) was reached (owner report with save states): the Air Grab power gate's tier call consumed the controller argument, so the grab search read address `0x654`. Fixed in the importer (controller reloaded after the gate); Runtime-confirmed bounded (owner: "Works perfectly"). ([status](Fighter-Recompiler-Status#cyber-smoke-every-block-press-stopped-the-game-once-air-grabs-tier-was-reached-2026-12-01))
 - 2026-12-01 Debug option "Start with all powers unlocked" (owner request): XP set to the 20,000 ceiling on every stage entry, every power available; web Debug options and CLI `--debug-all-powers`. Runtime-confirmed bounded in both progression modes (owner: "Works as expected"). ([XP and progression](XP-and-Progression#debug-start-with-all-powers-unlocked--2026-12-01))

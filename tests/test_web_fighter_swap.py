@@ -23,8 +23,8 @@ def test_fighter_swap_is_wired() -> None:
     assert "from mkmszr.donors.mkt_select_screen import render" in worker
     # The title character follows the fighter unless the user typed their own.
     assert 'const FIGHTER_TITLES = { "sub-zero": "SUB-ZERO", sektor: "SEKTOR", reptile: "REPTILE", rayden: "RAYDEN", "cyber-smoke": "SMOKE" };' in app
-    # Cyber Smoke keeps his donor colours.
-    assert 'const OUTFIT_FIGHTERS = ["sub-zero", "sektor", "reptile", "rayden"];' in app
+    # Every fighter has an outfit recolour (Cyber Smoke since 2026-12-02).
+    assert 'const OUTFIT_FIGHTERS = ["sub-zero", "sektor", "reptile", "rayden", "cyber-smoke"];' in app
     assert '"cyber-smoke": "Cyber Smoke"' in app
     assert "outfitMode.disabled = outfitLocked" in app
     # Imported fighters lock SPECIALS to CLASSIC.
