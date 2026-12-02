@@ -18,7 +18,7 @@
 
 ## Cyber Smoke gets an outfit (2026-12-02)
 
-**Owner request; Implementation/CI-confirmed, runtime Pending the owner.** Cyber Smoke was locked to his own colours only because his description had no `outfit` section (no technical limit). Owner: "the same as Sektor, given they share sprites".
+**Owner request; Runtime-confirmed bounded (owner, 2026-12-02: "Working as expected", red test ROM below).** Cyber Smoke was locked to his own colours only because his description had no `outfit` section (no technical limit). Owner: "the same as Sektor, given they share sprites".
 
 - **Entries.** Sektor's outfit (reduced entries `3, 5, 7, 9, 11, 13, 14`, explicit map) covers MKT donor palette indices `2..13`. Smoke's automatic colour reduction puts those in his entries `1..7`, his blue plating ramp (hue about 245°). Entry 1 also holds donor index 1 and entry 7 donor indices 14–15. Entries `8..14` are neutral greys and stay. Description: `outfit: {entries 1..7, own: blue}`, the same rule as Rayden: vanilla keeps him; red and green are absolute hues; presets, seeded, hue and RGB retint the ramp.
 - **Where it shows.** A rendered stance frame shows the chest, arms, belt flap and foot accents recoloured; the silver head, grey joints and black undersuit unchanged. The Temple's first Scorpion uses the separate alternate palette and is not affected.
