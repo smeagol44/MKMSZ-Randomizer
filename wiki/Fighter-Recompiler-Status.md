@@ -16,6 +16,15 @@
 | `MKMSZR_reptile-invisibility_common_proof_v01.z64` | `163ed6ce1cfd7e5ab8aac3a93640e8c117dda611e9820946e411d1ccf781f48e` | Reptile specials proof harness (builder `MKMSZR_build_reptile-specials_proof_v25.py` on the current code: debug stage select, max EXP). Invisibility U,D + HK: cast, wait (no recharge), recast to cancel (no Ice paid). | **Runtime-confirmed bounded** (owner) |
 | `MKMSZR_mana-recharge_cyber-smoke_full-seed_build_v01.z64` | `075e89af339e1e4d13bef5a807ee4b2b4b4905edfe20e89eab5894e0f215683c` | Product Cyber Smoke, seed `MANA-131`, Mana v02. Invisibility (hold Block, Up, Up, Run) needs his fourth power. | **Accepted** (owner: "they work as expected") |
 
+## Cyber Smoke gets an outfit (2026-12-02)
+
+**Owner request; Implementation/CI-confirmed, runtime Pending the owner.** Cyber Smoke was locked to his own colours only because his description had no `outfit` section (no technical limit). Owner: "the same as Sektor, given they share sprites".
+
+- **Entries.** Sektor's outfit (reduced entries `3, 5, 7, 9, 11, 13, 14`, explicit map) covers MKT donor palette indices `2..13`. Smoke's automatic colour reduction puts those in his entries `1..7`, his blue plating ramp (hue about 245°). Entry 1 also holds donor index 1 and entry 7 donor indices 14–15. Entries `8..14` are neutral greys and stay. Description: `outfit: {entries 1..7, own: blue}`, the same rule as Rayden: vanilla keeps him; red and green are absolute hues; presets, seeded, hue and RGB retint the ramp.
+- **Where it shows.** A rendered stance frame shows the chest, arms, belt flap and foot accents recoloured; the silver head, grey joints and black undersuit unchanged. The Temple's first Scorpion uses the separate alternate palette and is not affected.
+- **Product.** `cyber-smoke` joins `OUTFIT_FIGHTERS` (config, CLI, web). Builds with the vanilla outfit are byte-identical. `tests/test_fighter_swap.py`: red changes exactly entries 1..7, each now red.
+- **Test ROM.** CLI `--fighter cyber-smoke --outfit red --edition-name SMOKE --seed SMOKE-RED-1`: `MKMSZR_smoke-outfit_red_build_v01.z64`, SHA-256 `ff6349c32135841c7f8c934f8ac69e5415630cbb10a335ab279dbcbc508dc10d`.
+
 ## Slide pose: the low kick's extended frame (2026-12-01)
 
 **Owner rule; Implementation/CI-confirmed (no ROM requested).** The imported fighters' Slide and Super Slide pose is the last frame of the duck low kick's first phase (the extended kick), not its third frame: Rayden's kick extends in four frames, so his slide showed a frame before full extension. `common_moves.slide_frames`; Rayden's slide now uses his fourth kick frame. Sektor and Cyber Smoke are byte-identical (their kicks extend in three frames); Reptile keeps his own slide. Table: [MKT adapter primitives](MKT-Adapter-Primitives).

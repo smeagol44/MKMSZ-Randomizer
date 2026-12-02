@@ -10,7 +10,7 @@ Fighter = Literal["sub-zero", "sektor", "reptile", "rayden", "cyber-smoke"]
 FIGHTERS = ("sub-zero", "sektor", "reptile", "rayden", "cyber-smoke")
 # Imported fighters with an outfit recolour (fighter_import.outfit); the others keep their own
 # colours, so their outfit option must stay vanilla.
-OUTFIT_FIGHTERS = ("sub-zero", "sektor", "reptile", "rayden")
+OUTFIT_FIGHTERS = ("sub-zero", "sektor", "reptile", "rayden", "cyber-smoke")
 
 
 @dataclass(frozen=True)
