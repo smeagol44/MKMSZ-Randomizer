@@ -1,4 +1,4 @@
-"""Cryo Overdrive proof v01 (owner request 2026-12-08): Reptile, randomizer off, minimap on,
+"""Cryo Overdrive proof v02 (v01 + the web app randomizer-off title, REPTILE EDITION) (owner request 2026-12-08): Reptile, randomizer off, minimap on,
 max XP, plus a new power.
 
 Command: hold Block, Forward, Forward, Run. Needs a full Ice meter (controller +0x656 = 0xA6) and
@@ -245,7 +245,9 @@ def trampolines(magic: int, labels: dict[str, int]) -> tuple[bytes, int, int]:
 
 
 def build(clean: bytes, mkt: bytes) -> tuple[bytes, dict]:
-    cfg = RandomizerConfig(seed="cryo-overdrive-v01", fighter="reptile", randomizer=False, minimap=True)
+    # As the web app builds "Randomizer off": the title reads "<FIGHTER> EDITION" (web/app.js FIGHTER_TITLES)
+    cfg = RandomizerConfig(seed="cryo-overdrive-v01", fighter="reptile", edition_name="REPTILE",
+                           randomizer=False, minimap=True)
     base = patch_bytes(clean, cfg, fighter_donor=mkt)
     rom = bytearray(base.data)
     magic = int.from_bytes(hashlib.sha256(b"MKMSZR cryo overdrive v01").digest()[:4], "big")
