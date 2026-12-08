@@ -1,4 +1,4 @@
-"""Cryo Overdrive proof v02 (v01 + the web app randomizer-off title, REPTILE EDITION) (owner request 2026-12-08): Reptile, randomizer off, minimap on,
+"""Cryo Overdrive proof v03 (v02 with an all-blue pulse: owner, 2026-12-08, v02 read vanilla -> blue -> vanilla) (owner request 2026-12-08): Reptile, randomizer off, minimap on,
 max XP, plus a new power.
 
 Command: hold Block, Forward, Forward, Run. Needs a full Ice meter (controller +0x656 = 0xA6) and
@@ -70,15 +70,29 @@ def lo(v: int) -> int:
     return ((v & 0xFFFF) ^ 0x8000) - 0x8000
 
 
+PULSE_KEYS = (  # vertex colour bytes (0x80 = neutral); red stays low so no key reads as vanilla
+    (0x10, 0x28, 0x90),  # dark blue
+    (0x20, 0x50, 0xFF),  # blue
+    (0x18, 0xA0, 0xFF),  # cyan
+    (0x40, 0xD0, 0xFF),  # light cyan
+    (0x30, 0x80, 0xE0),  # sky blue
+    (0x08, 0x58, 0x88),  # dark cyan
+)
+PULSE_STEPS = 6  # ticks between keys
+
+
 def pulse_table() -> bytes:
-    """24 ticks: cyan -> blue -> white -> cyan, linear (vertex colour bytes, 0x80 = neutral)."""
-    keys = [(0x30, 0xE0, 0xFF), (0x20, 0x40, 0xFF), (0xFF, 0xFF, 0xFF)]
+    """Linear cycle through PULSE_KEYS, PULSE_STEPS ticks each, looping."""
     out = bytearray()
-    for k in range(3):
-        a, b = keys[k], keys[(k + 1) % 3]
-        for t in range(8):
-            out += bytes(round(a[c] + (b[c] - a[c]) * t / 8) for c in range(3)) + b"\0"
+    n = len(PULSE_KEYS)
+    for k in range(n):
+        a, b = PULSE_KEYS[k], PULSE_KEYS[(k + 1) % n]
+        for t in range(PULSE_STEPS):
+            out += bytes(round(a[c] + (b[c] - a[c]) * t / PULSE_STEPS) for c in range(3)) + b"\0"
     return bytes(out)
+
+
+PULSE_LEN = len(PULSE_KEYS) * PULSE_STEPS
 
 
 def module(magic: int) -> tuple[bytes, dict[str, int]]:
@@ -182,7 +196,7 @@ def module(magic: int) -> tuple[bytes, dict[str, int]]:
         a.sb("t1", 0xA4 + v, "t5")
         a.sb("t7", 0xA8 + v, "t5")
     a.addiu("t3", "t3", 1)
-    a.slti("t6", "t3", 24)
+    a.slti("t6", "t3", PULSE_LEN)
     a.bnez("t6", "phase_ok")
     a.move("t3", "zero")
     a.label("phase_ok")
