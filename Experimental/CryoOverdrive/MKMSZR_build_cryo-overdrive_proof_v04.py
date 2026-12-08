@@ -36,10 +36,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
-from mkmszr.config import RandomizerConfig  # noqa: E402
-from mkmszr.fighter_import.mips import Assembler  # noqa: E402
-from mkmszr.patcher import patch_bytes  # noqa: E402
-from mkmszr.rom import RomImage  # noqa: E402
+from mkmszr.config import RandomizerConfig
+from mkmszr.fighter_import.mips import Assembler
+from mkmszr.patcher import patch_bytes
+from mkmszr.rom import RomImage
 
 VERSION = 4
 # stock / host
