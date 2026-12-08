@@ -2,6 +2,18 @@
 
 > **Scope:** living progress page for the fixed [Fighter recompiler plan](Fighter-Recompiler-Plan). It records the current milestone, the task list and acceptance checklist agreed when each milestone starts, debt, owner decisions and baseline identities. Update it in the same PR as the work it records. The plan itself is not edited here.
 
+## Cryo Overdrive for every imported fighter (2026-12-08)
+
+**Owner request:** Cryo Overdrive (proofs v01–v04, Runtime-confirmed bounded) becomes a passive power for every swapped fighter. It is always available, never a pickup and never tiered, and Sub-Zero does not get it. Mechanism and seams: [Cryo Overdrive](Player-Actions-and-Special-Moves#cryo-overdrive-imported-fighters-passive-freeze-power-2026-12-08). Implementation/CI-confirmed; runtime Pending (proof ROMs `MKMSZR_cryo-passive_<fighter>-<on|off>_proof_v01`).
+
+- **Composition:** `fighter_extensions.link` always emits `cryo_overdrive`; the early return for fighters without extensions is gone.
+  - In production, the hit-seam `jal` is a new fixed-loader trampoline with a stock fallback (`cryo_overdrive.emit_hit_gate`). The Run press slot is a stock reference published at load.
+  - Randomizer off adds a third load gate.
+  - `cryo_overdrive.ENABLED = False` reproduces the earlier builds for pinned tests.
+- **Smoke's file budget (owner, 2026-12-08):** his payload blob was `0x260` bytes short of his body tail. Options were growing the file past stock (the v15 Wind-hang risk) or a gentler art change. The owner chose `body.pattern_merge` 65 (was 60): 29,077 pixels changed instead of 27,532, with the file at stock size `0x459E0` and slack `0x53C`.
+- **Payload window, randomizer off:** `0x4800` (was `0x4000`), for Rayden (`0x428C`). See the [Memory map](Memory-and-Allocation-Map#the-16-kib-reservation-and-arena-boundary).
+- **Product file slack after the change:** Reptile `0x1854`, Rayden `0x11F8`, Sektor `0x1310`, Smoke `0x53C`. Every file stays at `0x459E0`.
+
 ## Invisibility: recast cancels, and no recharge while invisible (2026-11-30)
 
 **Owner request; Runtime-confirmed bounded (owner: "they work as expected", 2026-11-30, on the builds below).** Applies to every fighter whose special has `specials.<move>.stealth` (Reptile, Cyber Smoke).

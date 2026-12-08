@@ -66,7 +66,7 @@ from .mkt_fighter import MktRom, validate_mkt_n64_rev2
 VA_TO_ROM = 0x7FFFF400
 LINK_VA = 0xA01AF420  # the proofs' payload address (any address works: production relocates)
 SCRATCH_ROM = 0x00F10000  # the proofs' file 0x1B: the payload's place in the intermediate image
-PAYLOAD_LIMIT = 0x4000
+PAYLOAD_LIMIT = 0x4800  # 0x4000 until Cryo Overdrive (2026-12-08): Rayden needs 0x42xx; proof v04 ran 0x4800
 TABLE_RESERVE = 0x100  # moved command tables at the payload start
 SAMPLE_ROM = 0x00F20000  # donor samples in the intermediate image (production moves them)
 FIRST_SELECTOR = 3  # stock transfer selectors 0..2
@@ -1076,8 +1076,8 @@ def production(clean: bytes, mkt: bytes, name: str, *, fixed_va: int = FIXED_VA)
     """
 
     from ..patches.rainbow_palette import EXPECTED_RAW_LOADER_JAL, LOAD_JAL_SITES
+    from . import cryo_overdrive, fighter_extensions, lower_air_throw, relocate
     from . import cyber_smoke_ambient as ambient
-    from . import fighter_extensions, lower_air_throw, relocate
 
     d, air_move, air_slots = fighter_extensions.request_scripts(mkt, fd.load(name))
 
@@ -1148,6 +1148,8 @@ def production(clean: bytes, mkt: bytes, name: str, *, fixed_va: int = FIXED_VA)
     gates = {}
     if (rope := jal_sites.get(lp.TETHER_DRAW_SITE - VA_TO_ROM)) is not None:
         gates[rope] = fighter_extensions.emit_tether_gate
+    if (hit := jal_sites.get(cryo_overdrive.HIT_SITE - VA_TO_ROM)) is not None:
+        gates[hit] = cryo_overdrive.emit_hit_gate
     if (puffs := jal_sites.get(ambient.SCHEDULER_SITE - VA_TO_ROM)) is not None:
         gates[puffs] = partial(ambient.emit_scheduler_gate, file_offset=blob_off + puffs)
     tramp = relocate.emit_fixed(a, RAW_LOADER, FILE_87, LINK_VA, blob_off, table_off, refs,

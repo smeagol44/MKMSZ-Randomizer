@@ -14,7 +14,7 @@
   },
   "body": {
     "compact_type5": true,
-    "pattern_merge": 60,
+    "pattern_merge": 65,
     "slots": [
       "0x00",
       "0x01",
