@@ -1,4 +1,5 @@
-"""Compose the optional native input and ambient hooks into a relocatable fighter payload."""
+"""Compose the native input and ambient hooks (optional ones, and every imported fighter's Cryo
+Overdrive) into a relocatable fighter payload."""
 
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ from . import (
     air_throw,
     body_build,
     commands,
+    cryo_overdrive,
     cyber_smoke_ambient,
     effects,
     lower_air_throw,
@@ -45,14 +47,19 @@ def link(
     from .fighter_build import PAYLOAD_LIMIT, SCRATCH_ROM, VA_TO_ROM, _guarded
 
     run_moves = [name for name, spec in fighter.specials.items() if spec.get("trigger") == "run_with_block"]
-    if not (run_moves or move is not None or fighter.ambient_smoke_offset_px is not None):
-        return built
     if len(run_moves) > 1:
         raise ValueError("Only one Run-with-Block command fits the current host event")
     rom = bytearray(built.rom)
     limit = SCRATCH_ROM + PAYLOAD_LIMIT
     end = SCRATCH_ROM + len(built.payload)
-    if run_moves:
+    # Cryo Overdrive: every imported fighter's passive power (owner, 2026-12-08). It owns the Run
+    # press table; a fighter's own Block + Run command (Smoke's Invisibility) is its second record.
+    shared_record = None
+    if run_moves and cryo_overdrive.ENABLED:
+        shared_record = commands.run_with_block_record(
+            rom, clean, built.payload, built.link_va, built.selectors[run_moves[0]],
+        )
+    elif run_moves:  # the pre-Cryo composition: the fighter's own Run press table
         end = commands.install_run_with_block(
             rom, clean, built.payload, SCRATCH_ROM, limit, built.link_va, built.selectors[run_moves[0]],
         )
@@ -87,7 +94,11 @@ def link(
         lower_air_throw.emit(a, clean, built, move, slots, floor_datum_px=fighter.air_throw_floor_px, gate_va=gate)
         site = lower_air_throw.BLOCK_PRESS_SLOT - VA_TO_ROM
         _guarded(rom, site, lower_air_throw.STOCK_BLOCK_PRESS, a.labels["air_block_press"])
+    if cryo_overdrive.ENABLED:
+        cryo_overdrive.emit(a, shared_record)
     blob = a.link()
+    if cryo_overdrive.ENABLED:
+        cryo_overdrive.install(rom, clean, a.labels)
     if blob:
         end = start + len(blob)
         if end > limit or rom[start:end] != clean[start:end]:

@@ -557,6 +557,31 @@ Sektor proof special table (proof-only): LP `0xB1B0C` `B,B,F + LP` Double Missil
 | **Target floor can be unusable.** The floor check `0x80024BA8` stores `+0x6B4 = 0x7FBC00` ("no floor below") when it finds no floor region, e.g. while a fighter flies high. Placement code that reads another fighter's `+0x6B4` must reject that value. The teleport falls back to Sektor's own floor, then to the target's height. | Static-confirmed; Runtime-confirmed v40. |
 | **Place on a real floor, not on another fighter's height.** A falling fighter can be read in the frame it has passed below its floor, before its own landing snap, while its `+0x6B4` still holds the airborne `0x7D0000`. An actor placed at that height is below the floor; `0x80024BA8` then finds no floor and installs the walk-off fall. The teleport probes the stock floor regions ([format](Data-Structures-and-Encodings#stock-floor-regions)) at the reappear spot and snaps onto the floor nearest the placement height (within `0x40` units). | Static-confirmed; reproduced from save states; fix Runtime-confirmed in Sektor composition v04 ([history](Sektor-Takeover-Proof-History#production-composition-sektor-builds-v50v53-composition-proofs-v01v04)). |
 
+## Cryo Overdrive: imported fighters' passive freeze power (2026-12-08)
+
+**Owner decision (2026-12-08):** every imported (non-Sub-Zero) fighter always has Cryo Overdrive. It is not a Power Up, not a pickup when "Powers as pickups" is on, and has no XP tier. Sub-Zero builds do not get it. Code: `fighter_import/cryo_overdrive.py`, composed by `fighter_extensions.link` into every fighter payload (randomizer on and off).
+
+**Behaviour (proofs v01–v04, Runtime-confirmed bounded by the owner: Reptile, Smoke, Rayden, randomizer off).**
+
+- **Command:** hold Block, then Forward, Forward, Run, with a full Ice meter (player controller `+0x656 = 0xA6`). The meter drains to 0 and the mana pickup sound (`0x3B`) plays.
+- **Duration:** 7 seconds of running game time (420 VIs). Pause does not count.
+- **Effect:** every hit the player lands, normals and specials alike, deals 0 damage and takes strike reaction `0x2C`. That is the freeze reaction that Ice Blast uses (`0x800A1190[0x2C] = 0x80055800`). Hits on the player are unchanged.
+- **Look:** the player pulses through saturated blues (six keys, five steps each) and never returns to the neutral colours until the power ends. Then lighting and the neutral vertex colours (`0x80`) come back.
+- **Why it matters:** a frozen Shinnok runs the amulet window. The window check `0x800490CC` runs only inside the freeze reaction `0x80055800`, for type `0x1D`. It lasts 120–160 ticks (`0x800A103C`) and needs `|dx| < 0x6E00`, input bit `0x0002` and the player grounded. Polar Blast (`0x8004C618`) and Freeze on Contact (`0x80059EE8`) skip types `0x1D`/`0x0C`. With Cryo Overdrive, an imported fighter without Ice Blast can take the amulet. Static-confirmed; the Shinnok route itself is runtime Pending.
+
+**Mechanism (production).**
+
+- **Hit seam `0x8002DF10`** (ROM `0x2EB10`), in the strike core `0x8002BADC`. Stock is `lhu v0, 8(t3)`, which reads the strike record's reaction halfword, followed by `srl v0, v0, 8`. It becomes a `jal` to the payload's `cryo_hit`, which recomputes the reaction byte. While the power is active and the victim (`fp`) is not the player, `cryo_hit` returns `0x2C` instead and zeroes the core's damage halfword `sp+0x36` (set at `0x8002DE44`). It uses only `v0`, `t8` and `t9`.
+  - This is one step before the proofs' seam at `0x8002DF28`, so it composes with Toasty, which owns that `jal`.
+  - The seam is gated. Randomizer off uses a stub-cave load gate. Randomizer on uses a fixed-loader trampoline whose stock path replays `lhu`/`srl` until the fighter file has been relocated.
+- **Run press slot `0x800A0434`:** a private parser table (`0x8004A0E0`) whose first record is mask `0x000C` (Block + Run), window `0x3C`, tokens F,F. Its condition does the work and always returns `0x4000`, so nothing transfers.
+  - Smoke's Invisibility is also a Block + Run command. It becomes the table's second record (`commands.run_with_block_record`), replacing his own table.
+- **Timer:** a process (class `0x6D`) adds each tick's VI delta from the audio frame counter `0x800A7F60`. A gap of 16 VIs or more (Pause) adds 0.
+  - The power is on only while time is left and the last tick is under 16 VIs old, so a killed process cannot leave it on.
+  - The state lives in the payload and resets on every payload load.
+
+Integrated in production: Implementation/CI-confirmed (proof ROMs `cryo-passive` v01). Runtime Pending for the new seam and its randomizer-on composition.
+
 ## Current host-side boundaries
 
 Established:

@@ -142,8 +142,9 @@ def test_reptile_production_placement(roms: tuple[bytes, bytes]) -> None:
     made = fb.production(clean, mkt, "reptile")
     m = made.manifest
     assert len(made.rom) == fb.OUTPUT_SIZE
-    assert m["slack"] > 0 and m["jal_sites"] == {}
-    assert len(m["refs"]) == 17  # transfer 3-7, reactions 0x23/0x2B/0x4C, LP/LK/HK records, HP pointer
+    assert m["slack"] > 0 and list(m["jal_sites"]) == ["0x2eb10"]  # Cryo Overdrive's hit seam (2026-12-08)
+    # transfer 3-7, reactions 0x23/0x2B/0x4C, LP/LK/HK records, HP pointer; Cryo's Run press slot
+    assert len(m["refs"]) == 18
     assert (fb.FIXED_VA & ~0x20000000) + m["fixed_len"] <= fb.POOL_END
     assert fb.TAIL[0] == m["file87_rom"] and m["samples_end"] <= fb.TAIL[1]
     stock = (0x748920, 0x748920 + 0x459E0)  # Sub-Zero's file and the proof scratch stay clean

@@ -411,10 +411,11 @@ STOCK_RUN_PRESS = 0x8003C7E8
 RUN_BLOCK_MASK = 0x000C
 
 
-def install_run_with_block(
-    rom: bytearray, clean: bytes, payload: bytes, start: int, limit: int, link_va: int, selector: int,
-) -> int:
-    """Move the staged HP command to a private table reached from Run press only."""
+def run_with_block_record(
+    rom: bytearray, clean: bytes, payload: bytes, link_va: int, selector: int,
+) -> bytes:
+    """Take the staged HP command back out of the stock table (which gets Polar Blast's record
+    again) and return it as a Block + Run record for a private Run press table."""
     hp_table = HOST_POWERS["spine_rip"] - VA_TO_ROM
     record = bytearray(rom[hp_table:hp_table + RECORD])
     polar_blast = record_at(clean, HOST_POWERS["polar_blast"], VA_TO_ROM)
@@ -431,7 +432,20 @@ def install_run_with_block(
     ):
         raise CommandError("Unexpected Run command staging record")
     record[:4] = RUN_BLOCK_MASK.to_bytes(2, "big") * 2
-    table = bytes(record) + bytes(4)
+    rom[hp_table:hp_table + RECORD] = polar_blast
+    rom[hp_table + RECORD:hp_table + RECORD + 2] = bytes(2)
+    return bytes(record)
+
+
+def install_run_with_block(
+    rom: bytearray, clean: bytes, payload: bytes, start: int, limit: int, link_va: int, selector: int,
+) -> int:
+    """Move the staged HP command to a private table reached from Run press only (the Cyber
+    Smoke proofs; production shares the table with Cryo Overdrive, :mod:`cryo_overdrive`)."""
+    slot = RUN_PRESS_CALLBACK - VA_TO_ROM
+    if _u32(rom, slot) != STOCK_RUN_PRESS or _u32(clean, slot) != STOCK_RUN_PRESS:
+        raise CommandError("Unexpected Run press callback")
+    table = run_with_block_record(rom, clean, payload, link_va, selector) + bytes(4)
 
     offset = (len(payload) + 15) & ~15
     rom_offset = start + offset
@@ -454,13 +468,8 @@ def install_run_with_block(
     if rom[rom_offset:end] != clean[rom_offset:end]:
         raise CommandError("Run command table overlaps the built payload")
 
-    slot = RUN_PRESS_CALLBACK - VA_TO_ROM
-    if _u32(rom, slot) != STOCK_RUN_PRESS or _u32(clean, slot) != STOCK_RUN_PRESS:
-        raise CommandError("Unexpected Run press callback")
     rom[slot:slot + 4] = (table_va + len(table)).to_bytes(4, "big")
     rom[rom_offset:end] = blob
-    rom[hp_table:hp_table + RECORD] = polar_blast
-    rom[hp_table + RECORD:hp_table + RECORD + 2] = bytes(2)
     return end
 
 

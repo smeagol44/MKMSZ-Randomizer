@@ -72,18 +72,20 @@ def transport_edits(link_va: int, payload_limit: int, scratch_rom: int,
 
 def load_gates(image: bytearray, clean: bytes) -> int | None:
     """Gate the fighter's payload hooks that run outside gameplay (from boot on, before the first
-    arena setup loads the payload): the ambient scheduler call (Cyber Smoke's puffs) and the
-    rope draw mask (his tether). Each site's ``jal`` into the payload is redirected to a gate in
+    arena setup loads the payload): the ambient scheduler call (Cyber Smoke's puffs), the
+    rope draw mask (his tether) and Cryo Overdrive's hit seam (every imported fighter). Each site's ``jal`` into the payload is redirected to a gate in
     the stub cave that enters the payload once the stub's loaded flag is set, else does what
     the stock code did. Production has the fixed loader's gates instead. Returns the flag's VA,
     or ``None`` when the fighter hooks neither site."""
 
-    from ..fighter_import import cyber_smoke_ambient
+    from ..fighter_import import cryo_overdrive, cyber_smoke_ambient
     from ..fighter_import import lower_projectile as lp
 
     stock_paths = {  # site -> the stock code the gate replays when the payload is absent
         cyber_smoke_ambient.SCHEDULER_SITE: (J | ((SCHEDULER_VA >> 2) & 0x03FFFFFF), 0),  # j scheduler
         lp.TETHER_DRAW_SITE: (0x03E00008, 0x30420000 | lp.TETHER_RENDER),  # jr ra; andi v0, v0, 0x40
+        # Cryo Overdrive's hit seam: lhu v0, 8(t3) (in the beqz delay slot); jr ra; srl v0, v0, 8
+        cryo_overdrive.HIT_SITE: (0x03E00008, cryo_overdrive.HIT_NEXT, cryo_overdrive.HIT_STOCK),
     }
     hooked = []
     for site in stock_paths:
@@ -99,9 +101,9 @@ def load_gates(image: bytearray, clean: bytes) -> int | None:
     hi, lo = _hi_lo(flag_va)
     words: list[int] = []
     for k, (site, target) in enumerate(hooked):
-        first, second = stock_paths[site]
+        first, second, *delay = stock_paths[site]
         words += [0x3C190000 | hi, 0x8F390000 | lo,  # lui t9, hi; lw t9, lo(t9): loaded?
-                  0x13200003, 0,  # beqz t9, stock; nop
+                  0x13200003, delay[0] if delay else 0,  # beqz t9, stock; (delay slot, both paths)
                   J | ((target >> 2) & 0x03FFFFFF), 0,  # j payload (ra: the site's)
                   first, second]  # fmt: skip
         gate = GATES_VA + 32 * k

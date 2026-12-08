@@ -40,7 +40,8 @@ SEKTOR_BUILD_SHA256 = "e35df9c55330ff6d2ce2d19fab7c357c421e3b0884f3a4a7826ca62df
 # his missile trail walked texture storage down). Before: SEKTOR_CLI_UNPOOLED_SHA256.
 # 2026-12-01: the rope companion draws a transparent 8x8 frame (body_build.ROPE_COMPANION; the
 # full-body frame overflowed its 32x64 slot); before: 0b8b9803...
-SEKTOR_CLI_SHA256 = "ebd5ae90670f3f851dc8817d69dd1aeb8315bb7808e7fb1a512bcffc2368b588"
+# 2026-12-08: Cryo Overdrive for every imported fighter (before: ebd5ae90...)
+SEKTOR_CLI_SHA256 = "45ea03194b479d3ea0063832cf03cd3fe10bf368dba224d02259ebfe0019e4b2"
 SEKTOR_CLI_UNPOOLED_SHA256 = "35d0003f98b02414217371696285529157800c364a4d613a8bed2d6e6e94e4e9"
 
 
@@ -140,6 +141,7 @@ def test_without_the_slot_pool_the_sektor_build_is_the_earlier_one(tmp_path: Pat
 
     monkeypatch.setattr(effects, "SLOT_POOL", False)
     monkeypatch.setattr(body_build, "ROPE_COMPANION", False)  # the pin predates it
+    _no_cryo(monkeypatch)  # and Cryo Overdrive
     out = tmp_path / "sektor.z64"
     assert main(["--mkt-rom", DONOR, "--seed", "SEKTOR-PROD-1", "--debug-all-keys",
                  "--fighter", "sektor", CLEAN, str(out)]) == 0  # fmt: skip
@@ -160,7 +162,31 @@ def test_without_the_slot_pool_the_sektor_build_is_the_earlier_one(tmp_path: Pat
 # 2026-11-30: the Mana marks by the Ice bar, then BOX 1 2 3 4, then shadowless 5x5 marks
 # (before: b128905e..., 14c4aad7..., 690cc83f...)
 # 2026-12-01: the rope companion draws a transparent 8x8 frame (before: 897c8e7b...)
-REPTILE_CLI_SHA256 = "a4aecc87d145b5103ffc4168ed4ac1318df825248616296db0c7f5dbaf55828a"
+# 2026-12-08: Cryo Overdrive for every imported fighter; without it, REPTILE_CLI_NO_CRYO_SHA256
+REPTILE_CLI_SHA256 = "25147002dfdfaeed37604cf9bebdb2be4a24017774b117260c87188829ba3783"
+REPTILE_CLI_NO_CRYO_SHA256 = "a4aecc87d145b5103ffc4168ed4ac1318df825248616296db0c7f5dbaf55828a"
+
+
+def _no_cryo(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The builds pinned before Cryo Overdrive (2026-12-08): without it, and with Smoke's earlier
+    pattern merge (60; 65 since, to fit it) and payload window (0x4000)."""
+    import dataclasses
+
+    from mkmszr.fighter_import import cryo_overdrive
+    from mkmszr.fighter_import import description as fd
+    from mkmszr.fighter_import import fighter_build as fb
+
+    load = fd.load
+
+    def earlier(name: str) -> fd.FighterDescription:
+        d = load(name)
+        if name != "cyber-smoke":
+            return d
+        return dataclasses.replace(d, body=dataclasses.replace(d.body, pattern_merge=60))
+
+    monkeypatch.setattr(cryo_overdrive, "ENABLED", False)
+    monkeypatch.setattr(fd, "load", earlier)
+    monkeypatch.setattr(fb, "PAYLOAD_LIMIT", 0x4000)
 
 
 @needs_roms
@@ -169,6 +195,15 @@ def test_cli_reptile_build_is_the_validated_composition(tmp_path: Path) -> None:
     assert main(["--mkt-rom", DONOR, "--seed", "REPTILE-PROD-1", "--fighter", "reptile",
                  CLEAN, str(out)]) == 0  # fmt: skip
     assert hashlib.sha256(out.read_bytes()).hexdigest() == REPTILE_CLI_SHA256
+
+
+@needs_roms
+def test_without_cryo_overdrive_the_reptile_build_is_the_earlier_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _no_cryo(monkeypatch)
+    out = tmp_path / "reptile.z64"
+    assert main(["--mkt-rom", DONOR, "--seed", "REPTILE-PROD-1", "--fighter", "reptile",
+                 CLEAN, str(out)]) == 0  # fmt: skip
+    assert hashlib.sha256(out.read_bytes()).hexdigest() == REPTILE_CLI_NO_CRYO_SHA256
 
 
 @needs_roms
@@ -264,8 +299,9 @@ def test_cli_randomizer_off_is_a_vanilla_game_with_the_fighter(tmp_path: Path) -
     assert main(["--mkt-rom", DONOR, "--fighter", "sektor", "--no-randomizer", CLEAN, str(out)]) == 0
     rom, clean = out.read_bytes(), Path(CLEAN).read_bytes()
     assert len(rom) == fighter_only.CLEAN_SIZE
+    flag = fighter_only.GATES_VA + 32  # one load gate: Cryo Overdrive's hit seam (2026-12-08)
     for off, (_, new) in fighter_only.transport_edits(fb.LINK_VA & ~0x20000000, fb.PAYLOAD_LIMIT,
-                                                      fb.SCRATCH_ROM).items():  # fmt: skip
+                                                      fb.SCRATCH_ROM, flag).items():  # fmt: skip
         new = new if isinstance(new, bytes) else bytes.fromhex(new)
         assert rom[off : off + len(new)] == new
     # the proof harness's debug stage select is not there (its boot skip site 0x7A3F4 is the
@@ -310,7 +346,9 @@ def test_cyber_smoke_cli_composition(tmp_path: Path) -> None:
     # puffs walked texture storage down to nothing); before: SMOKE_CLI_NO_GAP_SHA256
     # 2026-12-01: the rope companion draws a transparent 8x8 frame (before: 96ee6934...); the Air
     # Grab gate reloads the controller after the tier check (before: 2f89085d...)
-    assert hashlib.sha256(rom).hexdigest() == "608f43ae4de9fa1f8b9c2898aef0e078bae6ae16515fbf810d606eec9495488a"
+    # 2026-12-08: Cryo Overdrive, Invisibility its Run table's second record, pattern merge 65
+    # (owner, to fit it; before: 608f43ae...)
+    assert hashlib.sha256(rom).hexdigest() == "3f42cf4a8a1319e67d74847cc5e55436617ad9c6a3078c6740655e26ec711773"
     start = fs._be32(rom, body_build.FILE_TABLE_87)
     end = fs._be32(rom, body_build.FILE_TABLE_87 + 4)
     assert end - start <= body_build.PRODUCT_END
@@ -341,7 +379,12 @@ def test_cli_randomizer_off_with_cyber_smoke(tmp_path: Path) -> None:
     scheduler call and the rope draw mask) go through load gates in the stub cave: the payload
     only once the stub has loaded it (owner report: v01 did not boot)."""
 
-    from mkmszr.fighter_import import body_build, cyber_smoke_ambient, lower_air_throw
+    from mkmszr.fighter_import import (
+        body_build,
+        cryo_overdrive,
+        cyber_smoke_ambient,
+        lower_air_throw,
+    )
     from mkmszr.fighter_import import fighter_build as fb
     from mkmszr.fighter_import import lower_projectile as lp
 
@@ -356,17 +399,18 @@ def test_cli_randomizer_off_with_cyber_smoke(tmp_path: Path) -> None:
     def u32(va: int) -> int:
         return int.from_bytes(rom[va - fb.VA_TO_ROM : va - fb.VA_TO_ROM + 4], "big")
 
-    flag = fo.GATES_VA + 64
+    flag = fo.GATES_VA + 96
     assert u32(flag) == 0  # set at run time by the stub after the load
     stub = [u32(fo.STUB_VA + 4 * k) for k in range(21)]
-    assert stub[13:16] == [0x3C01800A, 0x24080001, 0xAC28A224]  # loaded flag = 1, after the load
-    stock = {cyber_smoke_ambient.SCHEDULER_SITE: [0x0800A184, 0],  # j scheduler
-             lp.TETHER_DRAW_SITE: [0x03E00008, 0x30420040]}  # jr ra; andi v0, v0, 0x40
+    assert stub[13:16] == [0x3C01800A, 0x24080001, 0xAC28A244]  # loaded flag = 1, after the load
+    stock = {cyber_smoke_ambient.SCHEDULER_SITE: [0x0800A184, 0, 0],  # j scheduler
+             lp.TETHER_DRAW_SITE: [0x03E00008, 0x30420040, 0],  # jr ra; andi v0, v0, 0x40
+             cryo_overdrive.HIT_SITE: [0x03E00008, 0x00021202, 0x95620008]}  # lhu; jr ra; srl (2026-12-08)
     for k, site in enumerate(stock):
         gate = fo.GATES_VA + 32 * k
         assert u32(site) == 0x0C000000 | ((gate >> 2) & 0x03FFFFFF)  # jal gate
         words = [u32(gate + 4 * i) for i in range(8)]
-        assert words[:4] == [0x3C19800A, 0x8F39A224, 0x13200003, 0]  # loaded?
+        assert words[:4] == [0x3C19800A, 0x8F39A244, 0x13200003, stock[site].pop()]  # loaded?
         assert words[4] >> 26 == 2 and (((words[4] & 0x03FFFFFF) << 2) | 0x80000000) in payload
         assert words[6:] == stock[site]
     at = lower_air_throw.BLOCK_PRESS_SLOT - fb.VA_TO_ROM
@@ -383,6 +427,7 @@ def test_without_the_puff_gap_the_smoke_build_is_the_earlier_one(tmp_path: Path,
 
     monkeypatch.setattr(cyber_smoke_ambient, "PUFF_GAP", False)
     monkeypatch.setattr(body_build, "ROPE_COMPANION", False)  # the pin predates it
+    _no_cryo(monkeypatch)  # and Cryo Overdrive
     output = tmp_path / "smoke.z64"
     assert main([
         CLEAN, str(output), "--mkt-rom", DONOR, "--seed", "SMOKE-COMPOSITION-1",
