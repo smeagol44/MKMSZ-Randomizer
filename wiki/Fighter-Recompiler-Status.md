@@ -2,9 +2,32 @@
 
 > **Scope:** living progress page for the fixed [Fighter recompiler plan](Fighter-Recompiler-Plan). It records the current milestone, the task list and acceptance checklist agreed when each milestone starts, debt, owner decisions and baseline identities. Update it in the same PR as the work it records. The plan itself is not edited here.
 
+## Rope climb and ledge hang poses for imported fighters (2026-12-08 – 2026-12-09)
+
+**Problem (owner report):** on ropes and ledges every imported fighter shows stance frame 0. Their descriptions map no frames to the rope states P28/P29 (file `0x87` `+0x32C..+0x3B7`, token-16 pairs: companion arm + owner body) or to ledge hang S05 (`+0x290`: 8 frames, then a 6-frame loop; state `0x30F`), so `body_build` falls back to stance. The rope companion keeps its transparent 8x8 frame ([rope companion](#rope-companion-overflows-its-texture-slot-2026-12-01)).
+
+**Owner requirements:** one universal, fully scripted design for the MKT cast (Sheeva may be an exception); built from each fighter's own MKT frames (AI-generated art only as a last resort); a short rope loop and a stiff ledge frame are acceptable.
+
+**Approved design (v20, owner 2026-12-09: "Marvelous").** Rope climb = a 6-frame loop of two 3-frame arm sets taken from the fighter's MKT run cycle (`0x4A`), each played from the high reach down to the pull:
+
+- **Frames:** the upper body of each run frame (cut at 45%) is leaned back along the line through the forward fist positions (one common lean, capped 30°, always backwards), with the forward fist on the rope. The body is kept at an equal rope-to-chest distance by squashing or stretching the forearm band.
+- **Legs:** from the side-profile standing frame `0x4B`, taken from 62% down (below the hanging arm, so no third arm) and refilled into that frame's own silhouette.
+- **Head:** tilted up 15°. Rayden's run-frame face is black in MKT, so his head comes from his low punch (`0x0F`) frame 1.
+- **Seam:** the legs start 4 rows higher behind the torso; the torso fades out with a 4x4 Bayer dither.
+- **Rotation:** RotSprite (Scale2x ×3, nearest rotation, sample back).
+- **Ledge hang:** the v4b design (side profile, arms up, head turned up), wobbling centre/right/centre/left 3° about the hands.
+
+**Frame picks.** Owner picks (1-based game run frames): Kano 8,7,6 / 3,2,1; Rayden 8,9,10 / 3,4,5; Reptile 6,8,4 / 2,1,9; Sektor uses run frames 1 and 2 plus a third made from frame 2 with the forearm turned about the elbow. For the rest of the cast a script rule finds each forward-fist arc between hip crossings and takes the first frame reaching 75% of the arc top plus the two before it; it reproduces the Kano, Rayden and Reptile foreground picks.
+
+**Whole cast (v24, 2026-12-09, mock-ups only).** All 30 MKT fighters (17 sprite sets; shared sets: robots, the women, the ninjas). Open for the owner: robots and Sonya throw the other arm behind them in a high-reach frame; Sheeva's four arms look busy; the rule cannot tell which arm is which, so mixed sets need the owner's frame numbers.
+
+**ROM proofs.** v01 (Reptile, Rayden): frames injected through `body_build.Extras` (an extra group plus a script hook) with no file growth; P28 owners h1,m1,l1,l1,h2,m2,l2,l2, P29 m1,h1,h1, S05 C,C,C,R,R,C,L,L then the loop C,R,R,C,L,L. The rope x anchor is the fist; the feet sit 12 px below the stance feet. The owner saw a third arm on Reptile in v01 (the `0x4B` legs crop held his hanging arm), so it is **Rejected**. v02 cuts the legs at 62%; it was not tested. **The owner paused ROM builds (2026-12-09)** to keep iterating on images. Builders and mock-ups are in the project files `rope-ledge/` (scripts `rl_frames.py`, `v20.py`, `v24cast.py`, `castpick.py`); none of it is in the repository yet.
+
+**Rejected along the way (owner):** front-facing victory poses with mirrored climbing; Sub-Zero frames recoloured with import heads; rotated lying or leap frames; an added punch arm; run frames the owner did not pick; rotating the legs.
+
 ## Cryo Overdrive for every imported fighter (2026-12-08)
 
-**Owner request:** Cryo Overdrive (proofs v01–v04, Runtime-confirmed bounded) becomes a passive power for every swapped fighter. It is always available, never a pickup and never tiered, and Sub-Zero does not get it. Mechanism and seams: [Cryo Overdrive](Player-Actions-and-Special-Moves#cryo-overdrive-imported-fighters-passive-freeze-power-2026-12-08). Implementation/CI-confirmed; runtime Pending (proof ROMs `MKMSZR_cryo-passive_<fighter>-<on|off>_proof_v01`).
+**Owner request:** Cryo Overdrive (proofs v01–v04, Runtime-confirmed bounded) becomes a passive power for every swapped fighter. It is always available, never a pickup and never tiered, and Sub-Zero does not get it. Mechanism and seams: [Cryo Overdrive](Player-Actions-and-Special-Moves#cryo-overdrive-imported-fighters-passive-freeze-power-2026-12-08). Implementation/CI-confirmed; runtime Pending. The proof ROMs `MKMSZR_cryo-passive_<fighter>-<on|off>_proof_v01` were never tested and are obsolete (owner, 2026-12-10). Proposed changes since (monks, 8 s, free specials): [proofs v01–v02](Player-Actions-and-Special-Moves#earth-flying-monks-8-seconds-and-free-specials-proofs-v01v02-2026-12-09).
 
 - **Composition:** `fighter_extensions.link` always emits `cryo_overdrive`; the early return for fighters without extensions is gone.
   - In production, the hit-seam `jal` is a new fixed-loader trampoline with a stock fallback (`cryo_overdrive.emit_hit_gate`). The Run press slot is a stock reference published at load.

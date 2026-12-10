@@ -580,7 +580,46 @@ Sektor proof special table (proof-only): LP `0xB1B0C` `B,B,F + LP` Double Missil
   - The power is on only while time is left and the last tick is under 16 VIs old, so a killed process cannot leave it on.
   - The state lives in the payload and resets on every payload load.
 
-Integrated in production: Implementation/CI-confirmed (proof ROMs `cryo-passive` v01). Runtime Pending for the new seam and its randomizer-on composition.
+Integrated in production: Implementation/CI-confirmed. Runtime Pending for the new seam and its randomizer-on composition. The production proof ROMs `cryo-passive` v01 were never tested; on 2026-12-10 the owner declared them obsolete, because later work was built on top of them. The Shinnok amulet research that led here is closed.
+
+### Earth flying monks, 8 seconds and free specials (proofs v01–v02, 2026-12-09)
+
+**Owner request (2026-12-09):** while Cryo Overdrive is on, any player hit (projectile or normal) kills Earth's flying monks; the power lasts 8 s (was 7); every special costs 0 Ice. **Owner rule (2026-12-10):** keep the vanilla window. Monks die only while appearing or disappearing; Cryo only lets any player hit count in that window. Do not make the game easier.
+
+**Why only Ice Blast worked (Static-confirmed, from the owner's Mupen64Plus save state and the clean ROM).**
+
+- **The monk** is the Earth overlay actor built by `0x802EDF50` (file `0x9C`, ROM `0xD8B90` → VA `0x802ECE30`; VA − ROM = `0x802142A0`), the routine already registered as the Earth custom boss constructor. It installs actor type `0x19` at `+0x78`, controller `+0x6AA` (always "blocking") and health `+0x654 = 0xA6`. Live monk processes have classes `0x50..0x52`.
+- **Strike core gate.** When the strike core `0x8002BADC` finds no ordinary victim, on Earth (`0x8009A910 == 3`) it looks up a monk of class `0x50 + idx` only if the strike record equals the player's Ice Blast record (`0x800AF340[actor +0x78] + 0x4C`; compare at `0x8002CBE8`). The blocked path `0x8002DD6C` then takes 1 from the monk's health, with no reaction and no damage.
+- **In flight** the flight tick `0x802ED7A4` sees health ≠ `0xA6`, spawns the deflect process `0x802ED364` and resets the health, so the monk is immune.
+- **Appearing / disappearing.** The loops at `0x802EE934`, `0x802EE988` and `0x802EEB4C` check the same health word and call the monk death `0x802EDCB8(table, a1, pal1, pal2)`, which never returns (scream `0xCC`, sparkles, XP `0x19`, kill count `0x802F5E38`). So in stock, only an Ice Blast that lands while a monk appears or disappears kills it.
+
+**Proofs** (binary patches on the owner's randomizer-off Reptile ROM, seed `7F253F92861E5A67`, SHA-256 `bb07c825…43078`; builders in the project files `cryo-overdrive/`, not in the repository):
+
+- **Monk gate:** `0x8002CBE4` (`lw v0,0x4C(v0)`) becomes a `jal` to a stub-cave gate at `0x8009A208` (8 words, free in that exact build). While Cryo is active it makes the comparison match any strike record. The `bne` moves down one word.
+- **Duration:** the payload's timer constant `0x1A4` → `0x1E0` (480 VIs).
+- **Free specials:** each pulse tick pins the Ice meter (`+0x656`) at `0xA6` and counts ticks. At the end the meter gets the stock recharge it would have earned (ticks / 10, max `0xA6`; Mana upgrades not modelled). New code sits in file `0x1B`'s unused tail at `0xA01B2BA0`.
+- **v01** also hooked the flight tick at Earth `0x802ED7C8` to call the death with `a1 = 0` while Cryo was active. `MKMSZR_cryo-overdrive_reptile-monks-8s-free-specials_build_v01.z64`, SHA-256 `424a2267…`, CRC `2113D143`/`D01B344F`. The owner ran it: it worked, but the in-flight kill is **Rejected** (owner rule above).
+- **v02** = v01 without the flight hook; the Earth overlay is untouched. `…_build_v02.z64`, SHA-256 `2ed7e98f…`, CRC `2E122143`/`89652A53`. **Runtime Pending.**
+
+Not in production yet: `fighter_import/cryo_overdrive.py` still has 7 s, no monk gate and no free specials. Known limit: if the stage changes while the power is on, the meter may stay full.
+
+## Hitlag and cancel engine (Ryu/Wolverine proofs; vanilla Sub-Zero port, 2026-12-08)
+
+**Source.** The owner's Ryu and Wolverine proofs (built outside this repository) add hitlag plus normal-to-normal and normal-to-special cancels. None of that code is in the repositories. In the Ryu v40 ROM (`MKMSZR_ryu-randomizer-off-max-xp_all-stages_proof_v40.z64`, SHA-256 `9e070f79…`) it is a self-contained engine inside fighter file `0x87` (ROM `0x01820000`) at `+0x360E0`: a `0x40D4`-byte code block linked at `0xA01AF420`, with its relocation list after it. The engine is block `[0x2B10,0x40D4)`, marker `HCANV037`; everything before `0x2B10` is Ryu's specials and tables. Static-confirmed.
+
+| Engine entry (block offset) | Host hook | Stock word |
+|---|---|---|
+| hit wrapper `0x2B10` | strike core `0x8002BADC` calls at `0x8002BA58`, `0x8002BA84` | `0C00AEB7` |
+| post-hit `0x2BF4` | `0x8002BAC4` | `8FBF0018` |
+| input gate `0x37B0` | `0x800157F8` (+ `0x800157FC` nop) | `1440001C 24020502` |
+| matcher wrapper `0x38D8` | `0x8004A128` (`jal 0x80049E60`) | `0C012798` |
+| dispatcher wrapper `0x3A6C` | `0x8004A198` (`jal 0x80049D14`) | `0C012745` |
+
+Ryu and Wolverine also remove the close-range normal branches at `0x80029E38`, `0x8002A48C` and `0x8002A4CC`, so close-range normals are off. Ryu-only parts: strike records at block `0x2840/0x2850/0x2860`, a callback at `0x1704`, and the HP special table read through Ryu's fixed-loader word `0xA01B30F0`.
+
+**Vanilla Sub-Zero port (proof v01, 2026-12-08).** Builder `hitlag-cancel/build_subzero_hitlag_cancel.py` (project files): the engine relocated to `0x801AF420` as file `0x1B` at ROM `0xF10000` through the randomizer-off transport (`patches/fighter_only.transport_edits`). Each hook goes through a stub-cave gate that runs stock code until the payload is loaded. The four Ryu-record references are neutralised and the HP table read uses stock `0x800B1028`. Harness: max EXP and XP cap 20000. `MKMSZR_subzero-hitlag-cancel_vanilla-max-xp_proof_v01.z64`, SHA-256 `54d872c7…74e39`, CRC `DF6CD74E`/`DA0986C3`. **Runtime Pending.**
+
+**Open (owner reports on Ryu):** normal-to-special cancels do not work; air attacks clip into the ground; motions with a held direction are dropped. The same code is in the Sub-Zero port, so the same issues are expected there. The latest Ryu (v401) and Wolverine (v151) test ROMs came from the owner's other builder, which has no builder script here.
 
 ## Current host-side boundaries
 
